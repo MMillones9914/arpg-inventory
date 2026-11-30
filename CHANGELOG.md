@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.24] - 2026-11-30
+
+### Added
+- Two weapon sets, `I` and `II`, shown as buttons above the weapon description. Selecting a set equips its saved mainhand/offhand weapons and returns the previous set's weapons to the main inventory, without touching armour, accessories or ammo.
+- The swap is saved in one inventory batch, then syncs dnd5e's `system.equipped` and `system.container`. If there is no free bag cell for a returned weapon, the change is cancelled without saving.
+- Two-handed weapons are stored once per set (`mainhand`, `offhand: null`). The inventory schema moves to v3 and seeds set I from the currently equipped hands when upgrading.
+
 ## [0.8.23] - 2026-11-30
 
 ### Fixed

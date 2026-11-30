@@ -1,6 +1,6 @@
 # AGENT.md — Guía del agente de desarrollo
 
-> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.8.23**.
+> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.8.24**.
 
 ---
 
@@ -107,14 +107,21 @@ tests/{data,engine}/*.test.ts   # incluye dnd5e.test.ts y ux.test.ts
 
 ---
 
-## 6. Modelo de datos (v2)
+## 6. Modelo de datos (v3)
 
 ```ts
 Inventory {
-  version: 2
+  version: 3
   capacity: { mode, cols, rows, maxWeight, spaces } // strength usa encumbrance.max; spaces = suelo(maxWeight / 4)
   placements: { [itemId]: placement | null }  // zona "main"
   equipment: { [slotId]: itemId | null }
+  weaponSets: {
+    active: 'I' | 'II'
+    sets: {
+      I:  { mainhand: itemId | null, offhand: itemId | null }
+      II: { mainhand: itemId | null, offhand: itemId | null }
+    }
+  }
   containers: [{
     id, name, itemId?, img?, available?,
     capacity: { cols, rows, maxWeight, spaces, mode, maxCount },
@@ -132,6 +139,7 @@ Slots (14):
 - Espacios de armas encima del grid del inventario (3): `mainhand` y `offhand` alargados verticalmente (96×150) con imagen `cover` que rellena el slot, `ammo` como cuadro pequeño (44×44) centrado junto a la secundaria. Un único panel de datos entre `mainhand` y `offhand`: clic en `mainhand`, `offhand` o `ammo` elige qué objeto describe. Orden: nombre, rareza, daño (dado activo + modificador de habilidad y bonificación del actor; cambia al alternar manos), tipo de daño, alcance (cuerpo a cuerpo o distancia), maestría (resaltada si el actor la posee), sintonía y propiedades. Sin CA, usos, fila de ataque, fila de manos ni fila extra con el daño alternativo. Con scroll visible en vez de recortar. Cada campo es un bloque vertical con el título en negrita arriba y el valor en color más claro debajo; `Propiedades` y `Tipo de daño` siempre son listas sin viñetas ni puntitos, incluso con una sola entrada, y cada propiedad, maestría, tipo y fila de daño tiene descripción al pasar el mouse. `ranged` fue eliminado.
 - Los colores del panel vienen de variables de tema (`--arpginv-info-text`, `--arpginv-info-muted`, `--arpginv-info-accent*`). Daño y CA usan el color de texto del tema y la maestría activa usa un dorado legible en light, dark y high-contrast; nada queda en blanco sobre fondo claro.
 - Las armas arrojadizas muestran sus dos distancias juntas en la propiedad `thr` (`Arrojadiza 20/60 ft`), mientras `Alcance` muestra el alcance normal cuerpo a cuerpo. Las distancias usan `system.range.units` y la abreviatura localizada de dnd5e. El ataque se lee de `system.activities[].attack.bonus` (dnd5e 6.x), con compatibilidad con `system.attack.bonus` legacy.
+- Dos sets de armas, `I` y `II`, se muestran como botones encima del panel de descripción de armas. `weaponSets` guarda la mano principal/secundaria de cada set y el set activo. Al elegir el otro set se guarda el estado actual en el set que se abandona, se devuelven a la mochila las armas que no pertenecen al nuevo set (primer hueco libre del grid principal) y se equipan las armas guardadas del set destino; el intercambio se persiste en una sola escritura con `withInventoryBatch()` y luego sincroniza `system.equipped`/`system.container`. Un arma a dos manos se guarda una sola vez (`mainhand`, `offhand: null`). Cambiar de set no toca armaduras, accesorios ni munición. Si no hay hueco para devolver un arma, el cambio se cancela sin guardar. Los ids inexistentes se limpian en `normalizeActorInventory()`.
 - `weaponHands()` lee `system.properties` (`two`, `ver`); `equipmentSlotsForItem()` y `enforceFoundryPlacement()` asignan dos manos a las armas con `two` (glaive, greatsword) y a las versátiles con el flag `twoHanded` del módulo. `_equipSlotsFor()` y `_toggleTwoHanded()` aplican la misma regla al equipar desde la UI. La copia de `offhand` de un arma a dos manos muestra la misma imagen en plomo (`arpginv-slot--mirror-hand`). El botón para alternar manos va sobre la imagen equipada, abajo a la derecha, con `icons/skills/melee/hand-grip-staff-blue.webp`, y su icono es cuadrado y llena el botón.
 - `syncAttackMode()` refleja la forma de empuñar en el flag nativo de dnd5e `dnd5e.last.<activityId>.attackMode` de cada actividad de ataque. Al pasar una versátil a dos manos, Foundry usa automáticamente `system.damage.versatile` en las tiradas de ataque/daño; al volver a una mano, vuelve al dado base. El hook `updateItem` también sincroniza cuando cambia el flag del módulo.
 
@@ -180,4 +188,4 @@ Permisos: el GM edita cualquier actor; un jugador solo edita los actores que pos
 
 ---
 
-_Última actualización: 0.8.23 (menú compatible con los getters de dnd5e y con fallback seguro ante errores)._
+_Última actualización: 0.8.24 (dos sets de armas I/II con intercambio automático de equipado)._

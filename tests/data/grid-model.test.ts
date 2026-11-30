@@ -12,8 +12,11 @@ import {
   removeItemFromInventory,
   zoneUsedCells,
   EQUIPMENT_SLOTS,
+  WEAPON_SET_IDS,
   MAX_ITEM_DIMENSION,
   normalizeItemGrid,
+  normalizeWeaponSets,
+  captureWeaponSet,
   parseItemDimensions,
   itemDimensionsLabel
 } from '../../src/data/grid-model';
@@ -21,7 +24,7 @@ import {
 describe('grid-model', () => {
   it('creates empty inventory with defaults, slots and containers', () => {
     const inv = createEmptyInventory({ defaultCols: 5, defaultRows: 4 });
-    expect(inv.version).toBe(2);
+    expect(inv.version).toBe(3);
     expect(inv.capacity.cols).toBe(10);
     expect(inv.capacity.rows).toBe(3);
     expect(inv.capacity.spaces).toBe(25);
@@ -35,6 +38,13 @@ describe('grid-model', () => {
     expect(ids).not.toContain('ranged');
     expect(ids).toContain('wrist');
     expect(ids).toContain('waist');
+    expect(inv.weaponSets).toEqual({
+      active: 'I',
+      sets: {
+        I: { mainhand: null, offhand: null },
+        II: { mainhand: null, offhand: null }
+      }
+    });
     expect(inv.containers).toHaveLength(2);
     expect(inv.containers[0].capacity.cols).toBe(5);
   });
@@ -42,8 +52,34 @@ describe('grid-model', () => {
   it('migrates v0 with items map', () => {
     const raw = { items: { a: { position: { x: 1, y: 2 } } } };
     const inv = migrateInventory(raw);
-    expect(inv.version).toBe(2);
+    expect(inv.version).toBe(3);
     expect(inv.placements.a).toEqual({ x: 1, y: 2 });
+  });
+
+  it('seeds weapon set I from the current hands when upgrading to v3', () => {
+    const raw = {
+      version: 2,
+      equipment: { mainhand: 'sword', offhand: 'dagger' },
+      placements: {},
+      containers: []
+    };
+    const inv = migrateInventory(raw);
+    expect(inv.version).toBe(3);
+    expect(inv.weaponSets.active).toBe('I');
+    expect(inv.weaponSets.sets.I).toEqual({ mainhand: 'sword', offhand: 'dagger' });
+    expect(inv.weaponSets.sets.II).toEqual({ mainhand: null, offhand: null });
+  });
+
+  it('normalizes loadouts and stores a two-handed weapon once', () => {
+    const sets = normalizeWeaponSets({ active: 'III', sets: { II: { mainhand: 'staff', offhand: 7 } } });
+    expect(WEAPON_SET_IDS).toEqual(['I', 'II']);
+    expect(sets.active).toBe('I');
+    expect(sets.sets.I).toEqual({ mainhand: null, offhand: null });
+    expect(sets.sets.II).toEqual({ mainhand: 'staff', offhand: null });
+    expect(captureWeaponSet({ mainhand: 'staff', offhand: 'staff' }))
+      .toEqual({ mainhand: 'staff', offhand: null });
+    expect(captureWeaponSet({ mainhand: 'sword', offhand: 'shield' }))
+      .toEqual({ mainhand: 'sword', offhand: 'shield' });
   });
 
   it('normalizes placements to actor items and prunes stale ids everywhere', () => {
@@ -52,6 +88,13 @@ describe('grid-model', () => {
       capacity: { mode: 'manual', cols: 2, rows: 2, maxWeight: 10 },
       placements: { a: null, stale: null },
       equipment: { body: 'b', mainhand: 'gone' },
+      weaponSets: {
+        active: 'II',
+        sets: {
+          I: { mainhand: 'gone', offhand: 'a' },
+          II: { mainhand: 'b', offhand: 'stale' }
+        }
+      },
       containers: [{
         id: 'bag', name: 'Bag', capacity: { cols: 3, rows: 2, maxWeight: 5 },
         placements: { stale: null }
@@ -62,6 +105,9 @@ describe('grid-model', () => {
     expect(inv.placements.stale).toBeUndefined();
     expect(inv.equipment.body).toBe('b');
     expect(inv.equipment.mainhand).toBeNull();
+    expect(inv.weaponSets.active).toBe('II');
+    expect(inv.weaponSets.sets.I).toEqual({ mainhand: null, offhand: 'a' });
+    expect(inv.weaponSets.sets.II).toEqual({ mainhand: 'b', offhand: null });
     expect(inv.containers[0].placements.stale).toBeUndefined();
   });
 

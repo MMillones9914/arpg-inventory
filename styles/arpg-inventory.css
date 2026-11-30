@@ -290,6 +290,55 @@
   gap: 6px;
 }
 
+.arpginv-weapon-info-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.arpginv-weapon-info-wrap .arpginv-weapon-info {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.arpginv-weapon-sets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.arpginv-weapon-set {
+  min-width: 26px;
+  height: 18px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--arpginv-info-border);
+  border-radius: 4px;
+  background: var(--arpginv-info-bg);
+  color: var(--arpginv-info-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+
+.arpginv-weapon-set:hover {
+  border-color: #ffd54f;
+}
+
+.arpginv-weapon-set--active,
+.arpginv-weapon-set--active:hover {
+  border-color: #ffd54f;
+  background: #ffd54f;
+  color: #1b1b1f;
+}
+
 .arpginv-slot {
   position: absolute;
   width: 52px;

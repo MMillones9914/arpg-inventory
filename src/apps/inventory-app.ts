@@ -1,12 +1,16 @@
 import { MODULE_ID } from '../constants';
 import {
   EQUIPMENT_SLOTS,
+  WEAPON_SET_IDS,
+  captureWeaponSet,
   findItemLocation,
   getInventoryZone,
   MAIN_GRID_COLS,
   normalizePlacement,
+  normalizeWeaponSets,
   removeItemFromInventory,
-  zoneUsedCells
+  zoneUsedCells,
+  type WeaponSetId
 } from '../data/grid-model';
 import {
   getActorInventory,
@@ -278,6 +282,108 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     return true;
   }
 
+  /** First free main-grid cell for an item that just left an equipment slot. */
+  _placeInMainBag(inv: any, item: any) {
+    if (!inv || !item) return false;
+    const state = this._buildEngineState(inv);
+    const grid = this._effectiveGrid(item, false);
+    const spot = findFirstAvailable(state, grid, false);
+    if (!spot) return false;
+    const token = { id: item.id, grid, stack: getItemStack(item), stackKey: item.name };
+    const placed = placeItem(state, token, spot.x, spot.y, false);
+    if (!placed) return false;
+    inv.placements = placed.placements;
+    return true;
+  }
+
+  /** Snapshot the current hands into the active loadout before leaving it. */
+  _rememberWeaponSet(inv: any) {
+    if (!inv) return null;
+    inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
+    const active = inv.weaponSets.active;
+    inv.weaponSets.sets[active] = captureWeaponSet(inv.equipment);
+    return inv.weaponSets;
+  }
+
+  /**
+   * Equip the weapons stored in one loadout and return the previous set's
+   * weapons to the bag. Armour and accessories are left untouched.
+   */
+  async _selectWeaponSet(setId: string) {
+    const targetId: WeaponSetId | null = setId === 'I' ? 'I' : (setId === 'II' ? 'II' : null);
+    if (!this.editable || !targetId) return false;
+    const inv = getActorInventory(this.actor);
+    if (!inv) return false;
+    const sets = this._rememberWeaponSet(inv);
+    if (!sets || sets.active === targetId) return false;
+    const target = { ...sets.sets[targetId] };
+    // A two-handed weapon is stored once (mainhand); never mirror it as offhand.
+    if (target.offhand && target.offhand === target.mainhand) target.offhand = null;
+    sets.active = targetId;
+    return withInventoryBatch(() => this._applyWeaponSet(inv, target));
+  }
+
+  /** Apply a loadout in one inventory write, then sync Foundry's equipped flags. */
+  async _applyWeaponSet(inv: any, target: any) {
+    const desired = new Set<string>();
+    for (const id of [target.mainhand, target.offhand]) {
+      if (id) desired.add(String(id));
+    }
+
+    // Return currently held weapons that are not part of the new loadout.
+    const previous = new Set<string>();
+    for (const slot of ['mainhand', 'offhand'] as const) {
+      const id = inv.equipment?.[slot];
+      if (id && !desired.has(String(id))) previous.add(String(id));
+    }
+    const returned: any[] = [];
+    for (const id of previous) {
+      const item = this.actor?.items?.get?.(id);
+      removeItemFromInventory(inv, id);
+      if (!item) continue;
+      if (!this._placeInMainBag(inv, item)) {
+        ui.notifications?.warn('No free space to swap weapon sets');
+        playInventorySound('invalid');
+        return false;
+      }
+      returned.push(item);
+    }
+
+    // Equip the target weapons in their saved hand.
+    for (const slot of ['mainhand', 'offhand'] as const) {
+      const id = target[slot] ? String(target[slot]) : null;
+      if (!id) continue;
+      const item = this.actor?.items?.get?.(id);
+      if (!item) continue;
+      if (String(inv.equipment?.[slot] ?? '') === id) continue;
+      removeItemFromInventory(inv, id);
+      this._assignEquipmentSlots(inv, id, this._equipSlotsFor(item, slot));
+    }
+
+    if (!(await this._saveInventory(inv))) return false;
+
+    const equipped = new Set<string>();
+    for (const slot of ['mainhand', 'offhand'] as const) {
+      const id = inv.equipment?.[slot];
+      if (id) equipped.add(String(id));
+    }
+    for (const id of previous) {
+      if (equipped.has(id)) continue;
+      await this._syncItemEquipped(this.actor?.items?.get?.(id), false);
+    }
+    for (const id of equipped) {
+      await this._syncItemEquipped(this.actor?.items?.get?.(id), true);
+    }
+    for (const item of returned) {
+      if (!equipped.has(String(item.id))) await this._syncItemPlacement(item, 'main');
+    }
+
+    this.weaponInfoSlot = 'mainhand';
+    playInventorySound('equip');
+    this.render(true);
+    return true;
+  }
+
   _configLabel(
     path: 'itemProperties' | 'weaponMasteries' | 'damageTypes' | 'itemRarity',
     key: string
@@ -354,6 +460,16 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     row.append(key, list);
     parent.appendChild(row);
+  }
+
+  /** Tooltip for a loadout button: its label plus the weapons it holds. */
+  _weaponSetTitle(setId: WeaponSetId, hands: any) {
+    const label = this._localize(`ARPGINV.App.WeaponSet${setId}`, `Set de armas ${setId}`);
+    const names = [hands?.mainhand, hands?.offhand]
+      .filter((id: any): id is string => typeof id === 'string' && !!id)
+      .map((id: string) => this.actor?.items?.get?.(id)?.name)
+      .filter((name: any): name is string => typeof name === 'string' && !!name);
+    return names.length ? `${label}: ${names.join(' + ')}` : label;
   }
 
   /** Rebuild the single compact info panel for the selected weapon slot. */
@@ -1088,6 +1204,32 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // slot (or ammo) switches which item it describes.
     const weaponInfo = document.createElement('div');
     weaponInfo.className = 'arpginv-weapon-info';
+    const weaponInfoWrap = document.createElement('div');
+    weaponInfoWrap.className = 'arpginv-weapon-info-wrap';
+    const weaponSets = normalizeWeaponSets(inv.weaponSets);
+    const setBar = document.createElement('div');
+    setBar.className = 'arpginv-weapon-sets';
+    setBar.setAttribute('role', 'group');
+    setBar.setAttribute('aria-label', this._localize('ARPGINV.App.WeaponSets', 'Weapon sets'));
+    for (const setId of WEAPON_SET_IDS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `arpginv-weapon-set${weaponSets.active === setId ? ' arpginv-weapon-set--active' : ''}`;
+      btn.dataset.set = setId;
+      btn.textContent = setId;
+      btn.setAttribute('aria-pressed', String(weaponSets.active === setId));
+      const hands = weaponSets.active === setId
+        ? captureWeaponSet(inv.equipment)
+        : weaponSets.sets[setId];
+      btn.title = this._weaponSetTitle(setId, hands);
+      btn.addEventListener('click', async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        await this._selectWeaponSet(setId);
+      });
+      setBar.appendChild(btn);
+    }
+    weaponInfoWrap.append(setBar, weaponInfo);
     const weaponPair = document.createElement('div');
     weaponPair.className = 'arpginv-weapon-pair';
 
@@ -1205,7 +1347,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       }
     }
     weaponBar.appendChild(weaponPair);
-    weaponBar.insertBefore(weaponInfo, weaponPair);
+    weaponBar.insertBefore(weaponInfoWrap, weaponPair);
     equipment.appendChild(frame);
 
     // Zone tabs (main + containers).

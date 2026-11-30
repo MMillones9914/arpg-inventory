@@ -3,7 +3,11 @@
 
 import { MAX_GRID_COLS, spacesFromWeight, squareGrid } from './container-capacity';
 
-export const INVENTORY_SCHEMA_VERSION = 2;
+export const INVENTORY_SCHEMA_VERSION = 3;
+
+/** Two weapon loadouts per actor, shown above the weapon description. */
+export const WEAPON_SET_IDS = ['I', 'II'] as const;
+export type WeaponSetId = (typeof WEAPON_SET_IDS)[number];
 
 /** Every grid keeps the same width; only the number of rows changes. */
 export const MAIN_GRID_COLS = MAX_GRID_COLS;
@@ -235,12 +239,46 @@ function normalizeEquipment(raw: any) {
   return equipment;
 }
 
+function normalizeWeaponSet(raw: any) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const hand = (value: any) => typeof value === 'string' && value ? value : null;
+  return { mainhand: hand(source.mainhand), offhand: hand(source.offhand) };
+}
+
+/** Normalize the saved I/II loadouts; the active set defaults to I. */
+export function normalizeWeaponSets(raw: any = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const saved = source.sets && typeof source.sets === 'object' ? source.sets : {};
+  return {
+    active: (source.active === 'II' ? 'II' : 'I') as WeaponSetId,
+    sets: {
+      I: normalizeWeaponSet(saved.I),
+      II: normalizeWeaponSet(saved.II)
+    } as Record<WeaponSetId, { mainhand: string | null; offhand: string | null }>
+  };
+}
+
+/** Snapshot the current hands into a loadout; a two-handed weapon is stored once. */
+export function captureWeaponSet(equipment: any = {}) {
+  const mainhand = typeof equipment?.mainhand === 'string' && equipment.mainhand
+    ? equipment.mainhand
+    : null;
+  const rawOffhand = typeof equipment?.offhand === 'string' && equipment.offhand
+    ? equipment.offhand
+    : null;
+  return {
+    mainhand,
+    offhand: rawOffhand && rawOffhand !== mainhand ? rawOffhand : null
+  };
+}
+
 export function createEmptyInventory(settings: any = {}) {
   return {
     version: INVENTORY_SCHEMA_VERSION,
     capacity: defaultCapacity(settings),
     placements: {},
     equipment: normalizeEquipment({}),
+    weaponSets: normalizeWeaponSets(),
     containers: DEFAULT_CONTAINERS.map((c, i) => normalizeContainer(c, i, settings)),
     containerOrder: [],
     revision: 0,
@@ -279,6 +317,11 @@ export function migrateInventory(raw: any, settings: any = {}) {
   data.capacity = normalizeCapacity(data.capacity, settings, MAIN_GRID_COLS);
   if (!data.placements || typeof data.placements !== 'object') data.placements = {};
   data.equipment = normalizeEquipment(data.equipment);
+  // v2 -> v3: two weapon loadouts. Existing hands become set I so upgrading
+  // players keep their current weapons when they first switch sets.
+  const hadWeaponSets = data.weaponSets && typeof data.weaponSets === 'object';
+  data.weaponSets = normalizeWeaponSets(data.weaponSets);
+  if (!hadWeaponSets) data.weaponSets.sets.I = captureWeaponSet(data.equipment);
   const savedContainers = Array.isArray(data.containers) ? data.containers : DEFAULT_CONTAINERS;
   data.containers = savedContainers.map((c: any, i: number) => normalizeContainer(c, i, settings));
   data.containerOrder = Array.isArray(data.containerOrder)
@@ -309,6 +352,13 @@ export function normalizeActorInventory(raw: any, actorItemIds: any = [], settin
     if (inv.equipment[slot.id] && !idSet.has(inv.equipment[slot.id])) {
       inv.equipment[slot.id] = null;
     }
+  }
+  // Loadouts must not keep references to deleted items.
+  for (const setId of WEAPON_SET_IDS) {
+    const set = inv.weaponSets.sets[setId];
+    if (set.mainhand && !idSet.has(set.mainhand)) set.mainhand = null;
+    if (set.offhand && !idSet.has(set.offhand)) set.offhand = null;
+    if (set.offhand && set.offhand === set.mainhand) set.offhand = null;
   }
 
   return inv;
