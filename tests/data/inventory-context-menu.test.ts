@@ -17,7 +17,8 @@ class MockInventory {
 
 class MockContextMenu {
   constructor(container: any, selector: string, items: any[], options: any) {
-    expect(selector).toBe('[data-item-id]');
+    expect(container).toBe(globals.document.body);
+    expect(selector).toMatch(/\[data-arpg-menu-root=\".+\"\] \[data-item-id\]/);
     expect(items).toEqual([]);
     menuOptions = options;
   }
@@ -30,6 +31,7 @@ beforeAll(async () => {
   globals.dnd5e = {
     applications: { ContextMenu5e: MockContextMenu, components: { InventoryElement: MockInventory } }
   };
+  globals.document = { body: { addEventListener: vi.fn() } };
   globals.ui = { context: { menuItems: [] }, notifications: { info: vi.fn() } };
   globals.Hooks = { callAll: vi.fn() };
   globals.game = { user: { isGM: false, id: 'u1' }, i18n: { localize: (key: string) => key } };
@@ -51,5 +53,13 @@ describe('inventory context menu', () => {
     expect(globals.Hooks.callAll).toHaveBeenCalledWith(
       'dnd5e.getItemContextOptions', { id: 'i1' }, globals.ui.context.menuItems
     );
+  });
+
+  it('clears the stale context class when the menu closes', () => {
+    app.contextMenu = null;
+    app._buildContextMenu({});
+    const remove = vi.fn();
+    menuOptions.onClose({ classList: { remove } });
+    expect(remove).toHaveBeenCalledWith('context');
   });
 });

@@ -56,6 +56,7 @@ import {
 
 const CELL_SIZE = 34;
 const TWO_HANDS_ICON = 'icons/skills/melee/hand-grip-staff-blue.webp';
+let contextMenuSeq = 0;
 
 function rarityClass(item: any) {
   const raw = String(item?.system?.rarity ?? item?.rarity ?? 'common');
@@ -125,6 +126,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   dragSource: any = null;
   dragSplit: 'half' | 'one' | null = null;
   contextMenu: any = null;
+  contextMenuId = `arpg-inv-menu-${++contextMenuSeq}`;
   filters: ItemFilters = { ...EMPTY_FILTERS };
   _lastMouse: { x: number; y: number } | null = null;
   _dragKeyHandler: ((ev: KeyboardEvent) => void) | null = null;
@@ -819,15 +821,21 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
    * Right-click menu filled with dnd5e's own Item options (View, Edit, Equip,
    * Favorite, ...), so an item here behaves exactly like one in its sheet.
    */
-  _buildContextMenu(root: HTMLElement) {
+  _buildContextMenu(_root?: HTMLElement) {
+    // Bind once to a stable container. Rebinding a fresh root on every render
+    // leaves stale `context` classes and can call close() on an instance that
+    // was never rendered (`this.#element` undefined in Foundry's ContextMenu).
+    if (this.contextMenu) return;
     const ContextMenu = (globalThis as any)?.dnd5e?.applications?.ContextMenu5e
       ?? (foundry as any)?.applications?.ux?.ContextMenu;
     if (typeof ContextMenu !== 'function') return;
-    this.contextMenu = new ContextMenu(root, '[data-item-id]', [], {
-      onOpen: (target: HTMLElement) => this._onContextMenuOpen(target),
-      jQuery: false,
-      fixed: true
-    });
+    this.contextMenu = new ContextMenu(document.body,
+      `[data-arpg-menu-root="${this.contextMenuId}"] [data-item-id]`, [], {
+        onOpen: (target: HTMLElement) => this._onContextMenuOpen(target),
+        onClose: (target: HTMLElement) => target?.classList?.remove?.('context'),
+        jQuery: false,
+        fixed: true
+      });
   }
 
   /** dnd5e refreshes `ui.context.menuItems` from an `onOpen` callback. */
@@ -1018,6 +1026,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const root = document.createElement('div');
     root.className = 'arpg-inventory arpg-inventory__root';
     root.classList.add(this._themeClass());
+    root.dataset.arpgMenuRoot = this.contextMenuId;
 
     if (!this.actor) {
       root.textContent = 'No actor selected.';

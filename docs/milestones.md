@@ -112,6 +112,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Sincronización del conteo del placement con la cantidad real del Item: 8 + 1 con límite 10 fusiona en 9 (0.8.19)
 - [x] Menú contextual de Foundry al clic derecho y división con Shift (mitad redondeada arriba) o Ctrl (uno) al arrastrar stacks (0.8.20)
 - [x] Menú contextual con las opciones reales de dnd5e (ver, editar, equipar, favorito…) y división de stacks sin renders intermedios (0.8.21)
+- [x] Menú contextual persistente por ventana: corrige el error `this[#element] is undefined` al hacer clic derecho (0.8.22)
 
 ## M9 — Public API & extensibility (0.9.0) 🔲
 - [ ] API pública documentada

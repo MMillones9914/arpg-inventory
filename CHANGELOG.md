@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.22] - 2026-11-30
+
+### Fixed
+- Right-click no longer throws `can't access property "remove", this[#element] is undefined`. The context menu is now created once per inventory window and bound to `document.body` with a selector scoped to that window, instead of being recreated on every render against a detached root. Its `onClose` also removes the stale `context` class from the item.
+
 ## [0.8.21] - 2026-11-30
 
 ### Fixed
