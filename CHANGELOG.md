@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.21] - 2026-11-30
+
+### Fixed
+- Right-click now uses dnd5e's real Item context options (View, Edit, Duplicate, Delete, Equip, Favorite, attunement, charges, etc.) instead of a short custom list. The `e.dataset is undefined` error came from using the wrong callback argument: Foundry passes `(event, target)` and dnd5e fills the menu through `ui.context.menuItems` in its `onOpen` callback.
+- Shift/Ctrl stack splitting no longer renders the new stack in a free cell and then moves it: document writes are grouped in a batch that suppresses intermediate syncs/refreshes, and the stack is written straight into the drop cell with one final render.
+- Stack quantities and flags are updated in a single document update instead of two.
+
 ## [0.8.20] - 2026-11-30
 
 ### Added

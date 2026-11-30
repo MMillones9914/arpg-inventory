@@ -3,10 +3,12 @@ import { log, warn } from '../utils/logger';
 import { InventoryApp } from '../apps/inventory-app';
 import { playInventorySound } from '../utils/sound';
 import { canViewInventory } from '../data/permissions';
+import { isInventoryBatchActive } from '../utils/inventory-batch';
 
 let appInstance = null;
 
 export function refreshInventoryForActor(actor?: any) {
+  if (isInventoryBatchActive()) return;
   if (appInstance?.rendered && (!actor || appInstance.actor === actor)) appInstance.render();
 }
 

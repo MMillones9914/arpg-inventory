@@ -4,6 +4,7 @@ import { canEditInventory } from '../data/permissions';
 import { syncAttackMode } from '../data/dnd5e';
 import { splitOverflowStacks, syncActorItems } from '../data/inventory-service';
 import { notifyRemoteInventoryUpdate, refreshInventoryForActor } from '../input/keybindings';
+import { isInventoryBatchActive } from '../utils/inventory-batch';
 
 const syncing = new WeakSet();
 const INVENTORY_FLAG = `flags.${MODULE_ID}.inventory`;
@@ -14,6 +15,9 @@ function ownsChange(actor: any, userId: string) {
 
 /** Local writers normalize the flag; every client refreshes its open panel. */
 async function syncAndRefresh(actor: any, userId: string) {
+  // The caller is writing several documents at once and will save the complete
+  // inventory itself; syncing here would auto-place items in the wrong cell.
+  if (isInventoryBatchActive()) return;
   if (ownsChange(actor, userId)) await syncActorItems(actor);
   refreshInventoryForActor(actor);
 }

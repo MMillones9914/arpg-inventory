@@ -38,8 +38,10 @@ import {
 import { containerPlaceholder, slotPlaceholder, zonePlaceholder } from '../data/placeholders';
 import { isContainerItem } from '../data/containers';
 import { isInventoryItem } from '../data/inventory-items';
+import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
+import { withInventoryBatch } from '../utils/inventory-batch';
 import { pointToCell } from '../engine/grid-geometry';
 import {
   createGridState,
@@ -436,8 +438,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const targetItem = this.actor.items.get(targetId);
     if (!targetItem) return;
     const stack = placements[targetId]?.stack ?? { current: 1, max: 1 };
-    await targetItem.setFlag(MODULE_ID, 'stack', { current: stack.current, max: stack.max });
-    await targetItem.update({ 'system.quantity': stack.current });
+    await targetItem.update({
+      'system.quantity': stack.current,
+      [`flags.${MODULE_ID}.stack`]: { current: stack.current, max: stack.max }
+    });
   }
 
   /**
@@ -811,36 +815,63 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
   }
 
-  /** Foundry-style right-click menu on every grid item and equipment slot. */
+  /**
+   * Right-click menu filled with dnd5e's own Item options (View, Edit, Equip,
+   * Favorite, ...), so an item here behaves exactly like one in its sheet.
+   */
   _buildContextMenu(root: HTMLElement) {
-    const ContextMenu = (foundry as any)?.applications?.ux?.ContextMenu;
+    const ContextMenu = (globalThis as any)?.dnd5e?.applications?.ContextMenu5e
+      ?? (foundry as any)?.applications?.ux?.ContextMenu;
     if (typeof ContextMenu !== 'function') return;
-    const t = (key: string, fallback: string) => this._localize(`ARPGINV.App.${key}`, fallback);
+    this.contextMenu = new ContextMenu(root, '[data-item-id]', [], {
+      onOpen: (target: HTMLElement) => this._onContextMenuOpen(target),
+      jQuery: false,
+      fixed: true
+    });
+  }
 
-    this.contextMenu = new ContextMenu(root, '[data-item-id]', [
+  /** dnd5e refreshes `ui.context.menuItems` from an `onOpen` callback. */
+  _onContextMenuOpen(target: HTMLElement) {
+    const itemId = (target?.closest?.('[data-item-id]') as HTMLElement | null)?.dataset?.itemId;
+    const item = this.actor?.items?.get?.(itemId);
+    if (!item) return;
+
+    let options = buildDnd5eItemContextOptions(this.actor, item, target);
+    if (!options) options = this._fallbackContextOptions(item);
+    // Same hook dnd5e uses, so other modules can add their own Item actions.
+    Hooks.callAll?.('dnd5e.getItemContextOptions', item, options);
+    ui.context.menuItems = options;
+  }
+
+  /** Used only when the dnd5e inventory component is unavailable. */
+  _fallbackContextOptions(item: any): any[] {
+    const t = (key: string, fallback: string) => this._localize(`ARPGINV.App.${key}`, fallback);
+    const idOf = (_event: any, target: HTMLElement) =>
+      (target?.closest?.('[data-item-id]') as HTMLElement | null)?.dataset?.itemId;
+    return [
       {
         label: t('ContextOpen', 'Open Item Sheet'),
-        icon: '<i class="fa-solid fa-book-open"></i>',
-        onClick: (target: HTMLElement) => this._openItemSheet(target.dataset.itemId)
+        icon: 'fa-solid fa-eye',
+        onClick: (_event: any, target: HTMLElement) => this._openItemSheet(idOf(null, target))
       },
       {
         label: t('ContextDuplicate', 'Duplicate'),
-        icon: '<i class="fa-solid fa-copy"></i>',
-        visible: () => this.editable,
-        onClick: (target: HTMLElement) => this._duplicateContextItem(target.dataset.itemId)
+        icon: 'fa-solid fa-copy',
+        visible: () => this.editable && item.isOwner !== false,
+        onClick: (_event: any, target: HTMLElement) => this._duplicateContextItem(idOf(null, target))
       },
       {
         label: t('ContextDelete', 'Delete'),
-        icon: '<i class="fa-solid fa-trash"></i>',
-        visible: () => this.editable,
-        onClick: (target: HTMLElement) => this._deleteContextItem(target.dataset.itemId)
+        icon: 'fa-solid fa-trash',
+        visible: () => this.editable && item.isOwner !== false,
+        onClick: (_event: any, target: HTMLElement) => this._deleteContextItem(idOf(null, target))
       },
       {
         label: t('ContextCopyLink', 'Copy Link'),
-        icon: '<i class="fa-solid fa-link"></i>',
-        onClick: (target: HTMLElement) => this._copyContextLink(target.dataset.itemId)
+        icon: 'fa-solid fa-link',
+        onClick: () => this._copyContextLink(item.id)
       }
-    ], { jQuery: false, fixed: true });
+    ];
   }
 
   async _duplicateContextItem(itemId?: string) {
@@ -897,8 +928,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const newItem = created?.[0];
     if (!newItem) return null;
     const remaining = stack.current - take;
-    await item.update({ 'system.quantity': remaining });
-    await item.setFlag(MODULE_ID, 'stack', { current: remaining, max: stack.max });
+    await item.update({
+      'system.quantity': remaining,
+      [`flags.${MODULE_ID}.stack`]: { current: remaining, max: stack.max }
+    });
     return newItem;
   }
 
@@ -1389,6 +1422,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   }
 
   async _placeDraggedInZone(zoneId: string, x: number, y: number) {
+    // One document batch: hooks must not re-render and auto-place the split
+    // stack before this drop finishes writing its final cell.
+    return withInventoryBatch(() => this._placeDraggedInZoneNow(zoneId, x, y));
+  }
+
+  async _placeDraggedInZoneNow(zoneId: string, x: number, y: number) {
     if (!this.editable) return false;
     const def = this._zoneDefs().find((zone) => zone.id === zoneId);
     if (!def) return false;
