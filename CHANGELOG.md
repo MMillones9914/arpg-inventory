@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.23] - 2026-11-30
+
+### Fixed
+- Right-click no longer throws `setting getter-only property "actor"`: dnd5e's inventory element defines `actor` and `app` as read-only getters, so the helper now shadows them with own data properties via `Object.defineProperty`.
+- Errors while building context options can no longer abort Foundry's menu render and leave `ui.context` pointing at an unrendered menu (the follow-up `this[#element] is undefined` error). A failure now falls back to the basic menu and is logged.
+- The dnd5e `getItemContextOptions` hook is now called with `ui.context.menuItems` already assigned, matching dnd5e's order.
+
 ## [0.8.22] - 2026-11-30
 
 ### Fixed

@@ -43,6 +43,21 @@ describe('dnd5e item context options', () => {
     expect(buildDnd5eItemContextOptions({}, {}, {})).toHaveLength(1);
   });
 
+  it('shadows dnd5e getter-only actor/app accessors', () => {
+    class GetterInventory {
+      get actor() { throw new Error('getter-only actor'); }
+      get app() { throw new Error('getter-only app'); }
+      _getContextOptions() {
+        expect((this as any).actor.id).toBe('a1');
+        expect((this as any).app.expandedSections).toBeInstanceOf(Map);
+        return [{ label: 'DND5E.ItemView' }];
+      }
+    }
+    globals.dnd5e = { applications: { components: { InventoryElement: GetterInventory } } };
+    const actor = { id: 'a1' };
+    expect(buildDnd5eItemContextOptions(actor, {}, {})).toEqual([{ label: 'DND5E.ItemView' }]);
+  });
+
   it('returns null when dnd5e inventory is not available', () => {
     expect(buildDnd5eItemContextOptions({}, {}, {})).toBeNull();
   });

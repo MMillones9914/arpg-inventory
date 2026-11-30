@@ -113,6 +113,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Menú contextual de Foundry al clic derecho y división con Shift (mitad redondeada arriba) o Ctrl (uno) al arrastrar stacks (0.8.20)
 - [x] Menú contextual con las opciones reales de dnd5e (ver, editar, equipar, favorito…) y división de stacks sin renders intermedios (0.8.21)
 - [x] Menú contextual persistente por ventana: corrige el error `this[#element] is undefined` al hacer clic derecho (0.8.22)
+- [x] Compatibilidad con los getters de dnd5e (`actor`/`app`) y fallback seguro si falla la construcción del menú (0.8.23)
 
 ## M9 — Public API & extensibility (0.9.0) 🔲
 - [ ] API pública documentada

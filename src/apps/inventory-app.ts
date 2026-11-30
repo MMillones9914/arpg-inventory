@@ -842,12 +842,22 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _onContextMenuOpen(target: HTMLElement) {
     const itemId = (target?.closest?.('[data-item-id]') as HTMLElement | null)?.dataset?.itemId;
     const item = this.actor?.items?.get?.(itemId);
-    if (!item) return;
-
-    let options = buildDnd5eItemContextOptions(this.actor, item, target);
-    if (!options) options = this._fallbackContextOptions(item);
-    // Same hook dnd5e uses, so other modules can add their own Item actions.
-    Hooks.callAll?.('dnd5e.getItemContextOptions', item, options);
+    let options: any[] = [];
+    try {
+      if (!item) return;
+      options = buildDnd5eItemContextOptions(this.actor, item, target)
+        ?? this._fallbackContextOptions(item);
+      // Same order as dnd5e so modules can also replace the array wholesale.
+      ui.context.menuItems = options;
+      Hooks.callAll?.('dnd5e.getItemContextOptions', item, options);
+      options = ui.context.menuItems ?? options;
+    } catch (e) {
+      // Never let an option-builder error abort Foundry's render: that would
+      // leave ui.context pointing at a menu with no element and break the next
+      // right-click with `#element.remove()`.
+      warn('Could not build item context options', e);
+      if (item) options = this._fallbackContextOptions(item);
+    }
     ui.context.menuItems = options;
   }
 
