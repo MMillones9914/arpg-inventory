@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.19] - 2026-11-30
+
+### Fixed
+- Placement stack counts are now refreshed from the Item's real quantity whenever the inventory is read, so reducing a stack from 10 to 8 no longer leaves a stale `x1` behind. Merging `8 + 1` now produces a single `9` instead of `2`.
+
 ## [0.8.18] - 2026-11-30
 
 ### Changed

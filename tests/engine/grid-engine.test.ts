@@ -73,6 +73,17 @@ describe('grid-engine', () => {
     expect(res.state.placements.b).toBeUndefined();
   });
 
+  it('merges a small stack into a reduced one using its real count', () => {
+    const state = createGridState(5, 5);
+    const grid = { w: 1, h: 1, rotatable: true };
+    const placed = placeItem(state, { id:'a', grid, stack: { current: 8, max: 10 }, stackKey:'potion' }, 0, 0);
+    const res = placeOrStack(placed, { id:'b', grid, stack: { current: 1, max: 10 }, stackKey:'potion' }, 0, 0);
+    expect(res).not.toBeNull();
+    expect(res.consumed).toBe(true);
+    expect(res.state.placements.a.stack.current).toBe(9);
+    expect(res.state.placements.b).toBeUndefined();
+  });
+
   it('partially merges stacks, leaving the remainder as a new stack', () => {
     const state = createGridState(5, 5);
     const grid = { w: 1, h: 1, rotatable: true };

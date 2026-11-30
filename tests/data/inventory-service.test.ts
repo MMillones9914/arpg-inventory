@@ -297,6 +297,34 @@ describe('stack limits', () => {
     expect(getItemStack(potion)).toEqual({ current: 6, max: 5 });
   });
 
+  it('syncs placement counts from the real item quantity before merging', () => {
+    const item = {
+      id: 'p1',
+      name: 'Poción',
+      type: 'consumable',
+      system: { quantity: 8, equipped: false, container: null },
+      getFlag: (_mod: string, key: string) => key === 'stack'
+        ? { current: 8, max: 10 }
+        : (key === 'stackable' ? true : null)
+    };
+    const inv: any = createEmptyInventory();
+    inv.placements.p1 = {
+      x: 0, y: 0, w: 1, h: 1, rotated: false,
+      stackKey: 'Poción', stack: { current: 1, max: 10 }
+    };
+    const items: any = [item];
+    items.get = (id: string) => items.find((entry: any) => entry.id === id);
+    const actor: any = {
+      isOwner: true,
+      items,
+      getFlag: (_mod: string, key: string) => key === 'inventory' ? inv : null,
+      setFlag: vi.fn(async () => {})
+    };
+    (globalThis as any).game = { user: { isGM: false, id: 'u1' }, settings: { get: () => null } };
+
+    expect((getActorInventory(actor) as any).placements.p1.stack).toEqual({ current: 8, max: 10 });
+  });
+
   it('splits an overflowing stack into a full one plus a neighbour with the remainder', async () => {
     (globalThis as any).game = { user: { isGM: false, id: 'u1' }, settings: { get: () => null } };
 

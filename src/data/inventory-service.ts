@@ -46,12 +46,16 @@ function normalizeZonePlacements(actor: any, zone: any, settings: any) {
     const p = zone.placements[id];
     if (!p) continue;
     const item = actor.items?.get?.(id);
-    zone.placements[id] = normalizePlacement(
+    const normalized = normalizePlacement(
       p,
       item ? getItemGrid(item) : defaultItemGrid(dnd5eItemType(item)),
       zone.capacity.cols,
       zone.capacity.rows
     );
+    // The Item's real quantity is the source of truth; a stale placement count
+    // would make merges use the wrong number (e.g. 8 + 1 showing 2).
+    if (item) normalized.stack = getItemStack(item);
+    zone.placements[id] = normalized;
   }
   return zone;
 }
