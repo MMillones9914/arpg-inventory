@@ -146,22 +146,27 @@ export function findFirstAvailable(state, grid, rotated = false) {
   return null;
 }
 
-// Stack-aware placement: if cannot place, try to stack onto an existing item
-// occupying (x,y) with the same stackKey and enough remaining capacity.
+// Stack-aware placement. A full merge consumes the dragged token; a partial
+// merge fills the target up to its limit and keeps the remainder as a new stack
+// in the first free cell (e.g. 5 + 5 with limit 8 becomes 8 + 2).
 export function placeOrStack(state, token, x, y, rotated = false) {
   if (canPlace(state, token.grid, x, y, rotated)) {
     return { state: placeItem(state, token, x, y, rotated), consumed: false, targetId: token.id };
   }
 
-  // Determine target item at (x,y)
   const key = cellKey(x, y);
   const targetId = state.cells[key];
   if (!targetId) return null;
   const target = state.placements[targetId];
   if (!target) return null;
   if (target.stackKey !== (token.stackKey ?? token.id)) return null;
-  const remaining = target.stack.max - target.stack.current;
-  if (remaining < (token.stack?.current ?? 1)) return null;
+  const incoming = token.stack?.current ?? 1;
+  const max = target.stack.max ?? 1;
+  const room = max - (target.stack.current ?? 1);
+  if (room < 1) return null;
+
+  const moved = Math.min(room, incoming);
+  const leftover = incoming - moved;
 
   const next = {
     cols: state.cols,
@@ -171,12 +176,30 @@ export function placeOrStack(state, token, x, y, rotated = false) {
   };
   next.placements[targetId] = {
     ...target,
-    stack: {
-      current: target.stack.current + (token.stack?.current ?? 1),
-      max: target.stack.max
-    }
+    stack: { current: (target.stack.current ?? 1) + moved, max }
   };
-  return { state: next, consumed: true, targetId };
+
+  if (leftover === 0) {
+    return { state: next, consumed: true, targetId };
+  }
+
+  // The dragged document survives with the remainder. Without a free cell the
+  // merge is rejected so no quantity is silently lost.
+  const spot = findFirstAvailable(next, token.grid, rotated);
+  if (!spot) return null;
+  const remainderToken = {
+    ...token,
+    stack: { ...(token.stack ?? {}), current: leftover }
+  };
+  const final = placeItem(next, remainderToken, spot.x, spot.y, rotated);
+  return {
+    state: final,
+    consumed: false,
+    targetId,
+    partial: true,
+    moved,
+    remainder: leftover
+  };
 }
 
 // Split a stack into a new item id, placing the split portion in the first

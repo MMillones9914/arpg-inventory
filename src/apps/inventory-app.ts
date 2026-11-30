@@ -1325,6 +1325,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
     let placements: any;
     let consumed = false;
+    let partial = false;
     let targetId = draggedId;
     if (swapped) {
       placements = swapped.placements;
@@ -1338,6 +1339,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       }
       placements = res.state.placements;
       consumed = res.consumed;
+      partial = res.partial === true;
       targetId = res.targetId;
       if (!consumed && placements[draggedId]) {
         placements[draggedId] = normalizePlacement(
@@ -1361,9 +1363,15 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       await this.actor.deleteEmbeddedDocuments('Item', [draggedId]);
       playInventorySound('stack');
     } else {
+      if (partial) {
+        // Both documents survive: the target absorbed what it could and the
+        // dragged one keeps the remainder in its new cell.
+        await this._persistStack(targetId, placements);
+        await this._persistStack(draggedId, placements);
+      }
       // The same Item document now lives in the target zone in Foundry too.
       await this._syncItemPlacement(item, zoneId);
-      playInventorySound('place');
+      playInventorySound(partial ? 'stack' : 'place');
     }
     this._endDrag();
     this.render(true);

@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.18] - 2026-11-30
+
+### Changed
+- Dropping a stack onto another stack of the same item now merges as much as the limit allows: `4 + 4` with limit `8` becomes a single `8`, and `5 + 5` with limit `8` becomes `8` plus a second stack of `2` beside it.
+- The dragged Item document is consumed only on a full merge; on a partial merge both documents survive with their updated quantities and the remainder is placed in the first free cell.
+
 ## [0.8.17] - 2026-11-30
 
 ### Fixed

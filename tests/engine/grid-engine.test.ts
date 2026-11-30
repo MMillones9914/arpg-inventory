@@ -62,6 +62,33 @@ describe('grid-engine', () => {
     expect(res.state.placements.a.stack.current).toBe(3);
   });
 
+  it('merges two half-full stacks into one', () => {
+    const state = createGridState(5, 5);
+    const grid = { w: 1, h: 1, rotatable: true };
+    const placed = placeItem(state, { id:'a', grid, stack: { current: 4, max: 8 }, stackKey:'potion' }, 0, 0);
+    const res = placeOrStack(placed, { id:'b', grid, stack: { current: 4, max: 8 }, stackKey:'potion' }, 0, 0);
+    expect(res).not.toBeNull();
+    expect(res.consumed).toBe(true);
+    expect(res.state.placements.a.stack.current).toBe(8);
+    expect(res.state.placements.b).toBeUndefined();
+  });
+
+  it('partially merges stacks, leaving the remainder as a new stack', () => {
+    const state = createGridState(5, 5);
+    const grid = { w: 1, h: 1, rotatable: true };
+    const placed = placeItem(state, { id:'a', grid, stack: { current: 5, max: 8 }, stackKey:'potion' }, 0, 0);
+    const res = placeOrStack(placed, { id:'b', grid, stack: { current: 5, max: 8 }, stackKey:'potion' }, 0, 0);
+    expect(res).not.toBeNull();
+    expect(res.consumed).toBe(false);
+    expect(res.partial).toBe(true);
+    expect(res.moved).toBe(3);
+    expect(res.remainder).toBe(2);
+    expect(res.state.placements.a.stack.current).toBe(8);
+    expect(res.state.placements.b.stack.current).toBe(2);
+    expect(res.state.placements.a.x).toBe(0);
+    expect(res.state.placements.b.x).toBe(1);
+  });
+
   it('splits stack', () => {
     const state = createGridState(5, 5);
     const grid = { w: 1, h: 1, rotatable: true };

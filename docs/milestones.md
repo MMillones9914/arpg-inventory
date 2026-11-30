@@ -108,6 +108,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] `ARPG Propiedades` reemplaza al botón anterior: dimensiones, checkbox `Estaqueable` y `Límite` condicional; entrada también en el menú de 3 puntos con icono `stone-path.svg`; badge `xN` siempre en objetos apilables (0.8.15)
 - [x] Corrección del control `ARPG Propiedades`: se elimina el botón suelto de la cabecera y la entrada vive solo en el menú nativo de 3 puntos de Foundry 14+, con el SVG a tamaño de icono de menú (0.8.16)
 - [x] Límite de apilamiento autoritativo: exceso de cantidad se divide en stacks nuevos (5 + 1) sin agrandar el límite; texto blanco en modo oscuro (0.8.17)
+- [x] Fusión al soltar stacks: 4 + 4 con límite 8 se unen en uno solo; 5 + 5 llenan uno a 8 y dejan 2 en otro stack (0.8.18)
 
 ## M9 — Public API & extensibility (0.9.0) 🔲
 - [ ] API pública documentada
