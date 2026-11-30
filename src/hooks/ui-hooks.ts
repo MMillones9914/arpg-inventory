@@ -1,9 +1,9 @@
-import { log } from '../utils/logger';
+import { log, warn } from '../utils/logger';
 import { InventoryApp } from '../apps/inventory-app';
 import { ItemPropertiesApp } from '../apps/item-properties-app';
 
 const PROPERTIES_LABEL = 'ARPG Propiedades';
-const PROPERTIES_ICON = 'icons/svg/stone-path.svg';
+const CONTROL_ACTION = 'arpgProperties';
 
 function sheetRoot(html: any): HTMLElement | null {
   if (html instanceof HTMLElement) return html;
@@ -20,43 +20,45 @@ function itemFromApp(app: any): any {
   return candidate?.documentName === 'Item' ? candidate : null;
 }
 
-function propertiesButton(item: any, className: string): HTMLButtonElement {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = className;
-  const icon = document.createElement('img');
-  icon.src = PROPERTIES_ICON;
-  icon.alt = '';
-  icon.setAttribute('aria-hidden', 'true');
-  btn.append(icon, document.createTextNode(` ${PROPERTIES_LABEL}`));
-  btn.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    new ItemPropertiesApp({ item }).render(true);
-  });
-  return btn;
+/** Native Foundry 14+ header control entry (rendered inside the 3-dots menu). */
+function controlEntry(item: any) {
+  return {
+    action: CONTROL_ACTION,
+    // `icon` must be a FontAwesome class; the SVG is applied via CSS on `classes`.
+    icon: 'fa-solid fa-gear',
+    label: PROPERTIES_LABEL,
+    classes: 'arpg-properties-control',
+    group: 'arpg',
+    visible: true,
+    onClick: () => new ItemPropertiesApp({ item }).render(true)
+  };
 }
 
-/** Foundry 14 exposes the header 3-dots menu through `window.controls`. */
-function addToOpenControlsMenu(item: any) {
-  const menus = Array.from(document.querySelectorAll<HTMLElement>(
-    '.context-menu, [class*="context-menu"], .dropdown-menu'
-  )).filter((menu) => menu.getClientRects().length > 0);
-  const menu = menus[menus.length - 1];
-  if (!menu || menu.textContent?.includes(PROPERTIES_LABEL)) return;
-  const list = menu.querySelector<HTMLElement>('ol, ul, [role="list"]') ?? menu;
-  const entry = document.createElement('li');
-  entry.className = 'context-item arpg-properties-menu-item';
-  entry.appendChild(propertiesButton(item, 'arpg-properties-menu-btn'));
-  list.appendChild(entry);
-}
-
-function bindControlsMenu(control: any, item: any) {
-  if (!(control instanceof HTMLElement) || control.dataset.arpgPropertiesBound === '1') return;
-  control.dataset.arpgPropertiesBound = '1';
-  control.addEventListener('click', () => {
-    setTimeout(() => addToOpenControlsMenu(item), 40);
-  }, true);
+/** Register the entry in Foundry 14+'s native header controls (3-dots menu). */
+function addNativeControl(app: any, item: any) {
+  if (!app || app instanceof ItemPropertiesApp || app?.id === 'arpg-inventory-properties') return;
+  try {
+    const actions = app.options?.actions;
+    const controls = app.options?.window?.controls;
+    if (!actions || typeof actions !== 'object' || !Array.isArray(controls)) return;
+    if (!actions[CONTROL_ACTION]) {
+      actions[CONTROL_ACTION] = () => new ItemPropertiesApp({ item }).render(true);
+    }
+    if (!controls.some((entry: any) => entry?.action === CONTROL_ACTION)) {
+      controls.push(controlEntry(item));
+    }
+    if (typeof app._getHeaderControls === 'function' && !app.__arpgControlsPatched) {
+      const original = app._getHeaderControls.bind(app);
+      app.__arpgControlsPatched = true;
+      app._getHeaderControls = (...args: any[]) => {
+        const entries = original(...args) ?? [];
+        if (!entries.some((entry: any) => entry?.action === CONTROL_ACTION)) entries.push(controlEntry(item));
+        return entries;
+      };
+    }
+  } catch (e) {
+    warn('Could not register ARPG properties header control', e);
+  }
 }
 
 export function registerUiHooks() {
@@ -87,17 +89,7 @@ export function registerUiHooks() {
     if (!item) return;
     const root = sheetRoot(html);
     if (!root || root.classList?.contains('arpg-inventory')) return;
-    if (!root.querySelector('.arpg-properties-btn')) {
-      const header = headerIn(root);
-      if (header) {
-        header.appendChild(propertiesButton(item, 'arpg-properties-btn'));
-        log('Injected ARPG properties button');
-      }
-    }
-    bindControlsMenu(app?.window?.controls, item);
-    root.querySelectorAll<HTMLElement>('[data-context-menu]').forEach((control) => {
-      bindControlsMenu(control, item);
-    });
+    addNativeControl(app, item);
   };
 
   Hooks.on('renderActorSheet', injectInventory);

@@ -789,15 +789,13 @@
 .arpginv-filter-select:focus-visible,
 .arpg-inventory button:focus-visible,
 .arpg-open-btn:focus-visible,
-.arpg-properties-btn:focus-visible,
 .arpg-properties__root button:focus-visible,
 .arpg-properties__root input:focus-visible {
   outline: 2px solid var(--arpginv-focus, #d4af37);
   outline-offset: 1px;
 }
 
-.arpg-open-btn,
-.arpg-properties-btn {
+.arpg-open-btn {
   flex: 0 0 auto;
   margin-left: 4px;
   padding: 2px 6px;
@@ -806,31 +804,21 @@
   cursor: pointer;
 }
 
-.arpg-properties-btn,
-.arpg-properties-menu-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  cursor: pointer;
+/* Foundry 14+ header control entry: show the requested SVG at menu-icon size
+   inside the native 3-dots options menu, never as a loose/oversized element. */
+.arpg-properties-control > i,
+.arpg-properties-control .fa-gear {
+  display: none !important;
 }
 
-.arpg-properties-btn__icon,
-.arpg-properties-menu-btn__icon {
+.arpg-properties-control::before {
+  content: '';
+  display: inline-block;
   width: 14px;
   height: 14px;
   flex: 0 0 auto;
-  object-fit: contain;
-}
-
-.arpg-properties-menu-btn {
-  width: 100%;
-  padding: 4px 8px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 12px;
-  text-align: left;
+  vertical-align: middle;
+  background: url('icons/svg/stone-path.svg') no-repeat center / contain;
 }
 
 .arpg-properties__root {

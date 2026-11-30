@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.16] - 2026-11-30
+
+### Fixed
+- `ARPG Propiedades` is now registered exclusively as a native Foundry 14+ header control entry inside the 3-dots options menu of item sheets; the loose header button that overlapped the item sheet was removed.
+- The `icons/svg/stone-path.svg` icon is rendered at menu-icon size (14x14) via CSS on the native control entry, so it no longer covers the item interface.
+
 ## [0.8.15] - 2026-11-26
 
 ### Added
