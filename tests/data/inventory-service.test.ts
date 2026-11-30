@@ -7,6 +7,7 @@ import {
   itemContainerId,
   setItemGrid,
   setItemProperties,
+  splitOverflowStacks,
   syncDynamicContainers
 } from '../../src/data/inventory-service';
 import { createEmptyInventory } from '../../src/data/grid-model';
@@ -281,5 +282,66 @@ describe('item dimensions', () => {
     expect(await setItemProperties(item, { grid: { w: 1, h: 1 }, stackable: false, stackMax: 6 })).toBe(true);
     expect(setFlag).toHaveBeenCalledWith('arpg-inventory', 'stackable', false);
     expect(setFlag).toHaveBeenCalledWith('arpg-inventory', 'stack', { current: 2, max: 1 });
+  });
+});
+
+describe('stack limits', () => {
+  it('never widens the configured limit to absorb the quantity', () => {
+    const potion = {
+      type: 'consumable',
+      system: { quantity: 6 },
+      getFlag: (_mod: string, key: string) => key === 'stack'
+        ? { current: 6, max: 5 }
+        : (key === 'stackable' ? true : null)
+    };
+    expect(getItemStack(potion)).toEqual({ current: 6, max: 5 });
+  });
+
+  it('splits an overflowing stack into a full one plus a neighbour with the remainder', async () => {
+    (globalThis as any).game = { user: { isGM: false, id: 'u1' }, settings: { get: () => null } };
+
+    const makeItem = (id: string, quantity: number, max: number) => {
+      const flags: any = { stackable: true, stack: { current: quantity, max } };
+      const item: any = {
+        id,
+        name: 'Poción',
+        type: 'consumable',
+        system: { quantity, equipped: false, container: null },
+        getFlag: (_mod: string, key: string) => flags[key] ?? null,
+        setFlag: vi.fn(async (_mod: string, key: string, value: any) => { flags[key] = value; }),
+        update: vi.fn(async (changes: any) => {
+          if ('system.quantity' in changes) item.system.quantity = changes['system.quantity'];
+        }),
+        toObject: () => ({
+          _id: id,
+          name: 'Poción',
+          type: 'consumable',
+          system: { quantity: item.system.quantity, equipped: false, container: null },
+          flags: { 'arpg-inventory': structuredClone(flags) }
+        })
+      };
+      return item;
+    };
+
+    const original = makeItem('i1', 6, 5);
+    const actor: any = {
+      isOwner: true,
+      items: [original],
+      getFlag: () => null,
+      setFlag: vi.fn(async () => {}),
+      createEmbeddedDocuments: vi.fn(async (_type: string, data: any[]) => {
+        const copy = makeItem('i2', data[0].system.quantity, data[0].flags['arpg-inventory'].stack.max);
+        actor.items.push(copy);
+        return [copy];
+      })
+    };
+
+    expect(await splitOverflowStacks(actor)).toBe(true);
+    expect(original.system.quantity).toBe(5);
+    expect(original.getFlag('arpg-inventory', 'stack')).toEqual({ current: 5, max: 5 });
+    expect(actor.items).toHaveLength(2);
+    const split = actor.items[1];
+    expect(split.system.quantity).toBe(1);
+    expect(split.getFlag('arpg-inventory', 'stack')).toEqual({ current: 1, max: 5 });
   });
 });

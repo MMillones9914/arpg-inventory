@@ -2,7 +2,7 @@ import { MODULE_ID } from '../constants';
 import { warn } from '../utils/logger';
 import { canEditInventory } from '../data/permissions';
 import { syncAttackMode } from '../data/dnd5e';
-import { syncActorItems } from '../data/inventory-service';
+import { splitOverflowStacks, syncActorItems } from '../data/inventory-service';
 import { notifyRemoteInventoryUpdate, refreshInventoryForActor } from '../input/keybindings';
 
 const syncing = new WeakSet();
@@ -105,6 +105,12 @@ export function registerDnd5eHooks() {
     if (!touchesData && !touchesHands && !touchesGrid) return;
     if (touchesHands && ownsChange(actor, userId)) {
       await syncAttackMode(item, item.getFlag?.(MODULE_ID, 'twoHanded') === true);
+    }
+    // A quantity above the configured limit is split instead of widening it.
+    const touchesQuantity = keys.some((key) => key === 'system.quantity')
+      || 'quantity' in (changes?.system ?? {});
+    if (touchesQuantity && ownsChange(actor, userId)) {
+      await splitOverflowStacks(actor);
     }
     if (syncing.has(actor)) return;
     syncing.add(actor);

@@ -196,7 +196,7 @@ export function normalizePlacement(
   const stack = placement.stack;
   if (stack && typeof stack === 'object') {
     const current = Math.max(1, Math.floor(finiteNumber(stack.current, 1)));
-    const max = Math.max(current, Math.floor(finiteNumber(stack.max, current)));
+    const max = Math.max(1, Math.floor(finiteNumber(stack.max, 1)));
     normalized.stack = { current, max };
   }
   if (typeof placement.stackKey === 'string') normalized.stackKey = placement.stackKey;

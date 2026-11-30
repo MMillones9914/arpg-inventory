@@ -10,6 +10,7 @@ import {
   normalizeItemGrid,
   DEFAULT_CONTAINERS,
   EQUIPMENT_SLOTS,
+  findItemLocation,
   getInventoryZone,
   removeItemFromInventory
 } from './grid-model';
@@ -298,11 +299,92 @@ export function getItemStack(item: any) {
   ));
   if (!isItemStackable(item)) return { current, max: 1 };
   const configured = Number(stored?.max);
-  const max = Math.max(
-    current,
-    Math.floor(Number.isFinite(configured) ? configured : defaultItemStackMax(dnd5eItemType(item)))
-  );
+  // The configured limit is authoritative. Never grow it to fit the quantity:
+  // overflow is split into neighbour stacks by `splitOverflowStacks`.
+  const max = Math.max(1, Math.floor(
+    Number.isFinite(configured) ? configured : defaultItemStackMax(dnd5eItemType(item))
+  ));
   return { current, max };
+}
+
+/**
+ * Split stacks whose quantity exceeds their configured limit. A limit of 5 with
+ * quantity 6 becomes a 5-stack plus a new 1-stack in the same zone; the limit
+ * is never widened to absorb the overflow.
+ */
+export async function splitOverflowStacks(actor: any): Promise<boolean> {
+  if (!actor || !canEditInventory(game?.user, actor)) return false;
+  let changed = false;
+  // One quantity can overflow by more than a full stack; repeat until it fits.
+  for (let pass = 0; pass < 20; pass++) {
+    const overflowing = [...(actor.items ?? [])]
+      .filter(isInventoryItem)
+      .find((item: any) => {
+        if (!isItemStackable(item)) return false;
+        const stack = getItemStack(item);
+        return stack.current > stack.max;
+      });
+    if (!overflowing) break;
+
+    const stack = getItemStack(overflowing);
+    const max = stack.max;
+    const overflow = stack.current - max;
+    const inv = getActorInventory(actor);
+    const location = findItemLocation(inv, String(overflowing.id));
+
+    // Duplicate the document without its id; the new stack is a loose item.
+    const data: any = typeof overflowing.toObject === 'function'
+      ? overflowing.toObject()
+      : { ...overflowing };
+    delete data._id;
+    delete data.id;
+    data.system = { ...(data.system ?? {}), quantity: overflow, equipped: false, container: null };
+    data.flags = { ...(data.flags ?? {}) };
+    data.flags[MODULE_ID] = {
+      ...(data.flags[MODULE_ID] ?? {}),
+      stack: { current: overflow, max }
+    };
+
+    const created: any[] = await actor.createEmbeddedDocuments('Item', [data]);
+    const newItem = created?.[0];
+    if (!newItem) break;
+
+    await overflowing.update({ 'system.quantity': max });
+    await overflowing.setFlag(MODULE_ID, 'stack', { current: max, max });
+
+    // Put the new stack in the same zone, at the first free cell.
+    const zoneId = location?.kind === 'equipment' ? 'main' : (location?.zoneId ?? 'main');
+    const zone = getInventoryZone(inv, zoneId);
+    if (zone) {
+      let state = createGridState(zone.capacity.cols, zone.capacity.rows);
+      for (const [id, raw] of Object.entries(zone.placements ?? {})) {
+        if (!raw || id === String(newItem.id)) continue;
+        const it = actor.items?.get?.(id);
+        const token = {
+          id,
+          grid: it ? getItemGrid(it) : { w: (raw as any).w, h: (raw as any).h, rotatable: false },
+          stack: (raw as any).stack ?? { current: 1, max: 1 },
+          stackKey: it?.name ?? id
+        };
+        const placed = placeItem(
+          state, token, (raw as any).x, (raw as any).y, (raw as any).rotated === true
+        );
+        if (placed) state = placed;
+      }
+      const grid = getItemGrid(newItem);
+      const token = {
+        id: String(newItem.id), grid, stack: { current: overflow, max }, stackKey: newItem.name
+      };
+      const spot = findFirstAvailable(state, grid, false);
+      if (spot) {
+        const placed = placeItem(state, token, spot.x, spot.y, false);
+        if (placed) zone.placements[String(newItem.id)] = placed.placements[String(newItem.id)];
+      }
+    }
+    await setActorInventory(actor, inv, { force: true });
+    changed = true;
+  }
+  return changed;
 }
 
 /** Save dimensions, stackable state and stack limit together from the properties window. */
@@ -313,9 +395,11 @@ export async function setItemProperties(item: any, props: any): Promise<boolean>
   const stackable = props?.stackable === true;
   const current = getItemStack(item).current;
   const requested = Math.floor(Number(props?.stackMax));
-  const max = stackable ? Math.max(current, Math.min(99, Number.isFinite(requested) ? requested : 1)) : 1;
+  const max = stackable ? Math.max(1, Math.min(99, Number.isFinite(requested) ? requested : 1)) : 1;
   await item.setFlag(MODULE_ID, 'grid', { w: grid.w, h: grid.h, rotatable: grid.rotatable });
   await item.setFlag(MODULE_ID, 'stackable', stackable);
   await item.setFlag(MODULE_ID, 'stack', { current, max });
+  // Lowering the limit below the current quantity splits the excess into a new stack.
+  await splitOverflowStacks(item.parent);
   return true;
 }

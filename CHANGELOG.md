@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.17] - 2026-11-30
+
+### Fixed
+- A stack limit is now authoritative: setting a limit of 5 with quantity 6 creates a full stack of 5 plus a second stack of 1 beside it, instead of silently raising the limit to 6. Limits are never widened to absorb quantity.
+- Overflow is split when the quantity changes on the item sheet or when the limit is lowered in `ARPG Propiedades`; repeated overflow is split into as many stacks as needed.
+- Dark theme info-panel and properties text is now white instead of grey.
+
 ## [0.8.16] - 2026-11-30
 
 ### Fixed

@@ -23,7 +23,7 @@
 
 .arpg-inventory.arpginv-theme--dark,
 .arpg-properties__root.arpginv-theme--dark {
-  --arpginv-text: #f5f5f5;
+  --arpginv-text: #ffffff;
   --arpginv-surface: #1b1b20;
   --arpginv-cell-bg: rgba(255, 255, 255, 0.06);
   --arpginv-cell-border: rgba(255, 255, 255, 0.18);
@@ -31,9 +31,9 @@
   --arpginv-grid-border: rgba(255, 255, 255, 0.2);
   --arpginv-info-bg: rgba(0, 0, 0, 0.25);
   --arpginv-info-border: rgba(255, 255, 255, 0.25);
-  --arpginv-info-text: #f5f5f5;
-  --arpginv-info-muted: rgba(245, 245, 245, 0.78);
-  --arpginv-info-value: #dcdcdc;
+  --arpginv-info-text: #ffffff;
+  --arpginv-info-muted: rgba(255, 255, 255, 0.9);
+  --arpginv-info-value: #ffffff;
   --arpginv-info-accent: #ffe082;
   --arpginv-info-accent-bg: rgba(255, 213, 79, 0.22);
   --arpginv-info-accent-border: #ffd54f;
