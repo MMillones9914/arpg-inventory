@@ -8,6 +8,7 @@ import {
   findFirstAvailable,
   placeOrStack,
   splitStack,
+  splitDragAmount,
   dimensions,
   itemIdAt,
   swapItems
@@ -98,6 +99,15 @@ describe('grid-engine', () => {
     expect(res.state.placements.b.stack.current).toBe(2);
     expect(res.state.placements.a.x).toBe(0);
     expect(res.state.placements.b.x).toBe(1);
+  });
+
+  it('takes half rounded up with Shift and one with Ctrl', () => {
+    expect(splitDragAmount(5, 'half')).toBe(3);
+    expect(splitDragAmount(4, 'half')).toBe(2);
+    expect(splitDragAmount(2, 'half')).toBe(1);
+    expect(splitDragAmount(5, 'one')).toBe(1);
+    expect(splitDragAmount(1, 'one')).toBe(0);
+    expect(splitDragAmount(1, 'half')).toBe(0);
   });
 
   it('splits stack', () => {

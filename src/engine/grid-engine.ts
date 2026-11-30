@@ -202,6 +202,15 @@ export function placeOrStack(state, token, x, y, rotated = false) {
   };
 }
 
+/** Amount pulled off a stack on Shift (half, rounded up) or Ctrl (one) drag. */
+export function splitDragAmount(current, mode: 'half' | 'one') {
+  const count = Math.max(1, Math.floor(Number(current) || 1));
+  if (count < 2) return 0;
+  if (mode === 'one') return 1;
+  if (mode === 'half') return Math.ceil(count / 2);
+  return 0;
+}
+
 // Split a stack into a new item id, placing the split portion in the first
 // available cell. Returns { state, placement } or null if not possible.
 export function splitStack(state, id, amount, newId) {

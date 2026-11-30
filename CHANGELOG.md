@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.20] - 2026-11-30
+
+### Added
+- Right-clicking an item in the inventory (grid or equipment slot) opens a Foundry-style context menu: Open Item Sheet, Duplicate, Delete and Copy Link.
+- Shift-dragging a stack splits off half of it (rounded up) into a new stack placed at the drop cell; the original keeps the rest.
+- Ctrl/Cmd-dragging a stack splits off exactly one item into a new stack at the drop cell.
+
 ## [0.8.19] - 2026-11-30
 
 ### Fixed

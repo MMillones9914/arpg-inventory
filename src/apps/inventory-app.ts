@@ -48,6 +48,7 @@ import {
   removeItem,
   placeOrStack,
   findFirstAvailable,
+  splitDragAmount,
   swapItems
 } from '../engine/grid-engine';
 
@@ -120,6 +121,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   dragTabId: string | null = null;
   dragRotated = false;
   dragSource: any = null;
+  dragSplit: 'half' | 'one' | null = null;
+  contextMenu: any = null;
   filters: ItemFilters = { ...EMPTY_FILTERS };
   _lastMouse: { x: number; y: number } | null = null;
   _dragKeyHandler: ((ev: KeyboardEvent) => void) | null = null;
@@ -808,6 +811,97 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
   }
 
+  /** Foundry-style right-click menu on every grid item and equipment slot. */
+  _buildContextMenu(root: HTMLElement) {
+    const ContextMenu = (foundry as any)?.applications?.ux?.ContextMenu;
+    if (typeof ContextMenu !== 'function') return;
+    const t = (key: string, fallback: string) => this._localize(`ARPGINV.App.${key}`, fallback);
+
+    this.contextMenu = new ContextMenu(root, '[data-item-id]', [
+      {
+        label: t('ContextOpen', 'Open Item Sheet'),
+        icon: '<i class="fa-solid fa-book-open"></i>',
+        onClick: (target: HTMLElement) => this._openItemSheet(target.dataset.itemId)
+      },
+      {
+        label: t('ContextDuplicate', 'Duplicate'),
+        icon: '<i class="fa-solid fa-copy"></i>',
+        visible: () => this.editable,
+        onClick: (target: HTMLElement) => this._duplicateContextItem(target.dataset.itemId)
+      },
+      {
+        label: t('ContextDelete', 'Delete'),
+        icon: '<i class="fa-solid fa-trash"></i>',
+        visible: () => this.editable,
+        onClick: (target: HTMLElement) => this._deleteContextItem(target.dataset.itemId)
+      },
+      {
+        label: t('ContextCopyLink', 'Copy Link'),
+        icon: '<i class="fa-solid fa-link"></i>',
+        onClick: (target: HTMLElement) => this._copyContextLink(target.dataset.itemId)
+      }
+    ], { jQuery: false, fixed: true });
+  }
+
+  async _duplicateContextItem(itemId?: string) {
+    if (!itemId) return;
+    const item = this.actor?.items?.get?.(itemId);
+    if (!item) return;
+    const data: any = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+    delete data._id;
+    delete data.id;
+    await this.actor.createEmbeddedDocuments('Item', [data]);
+    this.render(true);
+  }
+
+  async _deleteContextItem(itemId?: string) {
+    if (!itemId) return;
+    const item = this.actor?.items?.get?.(itemId);
+    if (!item) return;
+    const DialogV2 = (foundry as any)?.applications?.api?.DialogV2;
+    if (DialogV2?.confirm) {
+      const answer = await DialogV2.confirm({
+        window: { title: this._localize('ARPGINV.App.ContextDeleteTitle', 'Delete Item') },
+        content: `<p>${this._localize('ARPGINV.App.ContextDeleteContent', 'Delete {name}?')
+          .replace('{name}', String(item.name ?? ''))}</p>`
+      });
+      if (!answer) return;
+    }
+    await this.actor.deleteEmbeddedDocuments('Item', [itemId]);
+    this.render(true);
+  }
+
+  async _copyContextLink(itemId?: string) {
+    if (!itemId) return;
+    const item = this.actor?.items?.get?.(itemId);
+    if (!item?.uuid || !navigator.clipboard?.writeText) return;
+    await navigator.clipboard.writeText(item.uuid);
+    ui.notifications?.info?.(this._localize('ARPGINV.App.CopiedLink', 'Item link copied to clipboard.'));
+  }
+
+  /** Split off half (rounded up) or one item while dragging a stack. */
+  async _splitForDrag(item: any, mode: 'half' | 'one') {
+    const stack = getItemStack(item);
+    const take = splitDragAmount(stack.current, mode);
+    if (take < 1 || take >= stack.current) return null;
+    const data: any = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+    delete data._id;
+    delete data.id;
+    data.system = { ...(data.system ?? {}), quantity: take, equipped: false, container: null };
+    data.flags = { ...(data.flags ?? {}) };
+    data.flags[MODULE_ID] = {
+      ...(data.flags[MODULE_ID] ?? {}),
+      stack: { current: take, max: stack.max }
+    };
+    const created: any[] = await this.actor.createEmbeddedDocuments('Item', [data]);
+    const newItem = created?.[0];
+    if (!newItem) return null;
+    const remaining = stack.current - take;
+    await item.update({ 'system.quantity': remaining });
+    await item.setFlag(MODULE_ID, 'stack', { current: remaining, max: stack.max });
+    return newItem;
+  }
+
   _switchZone(zoneId: string) {
     const def = this._zoneDefs().find((zone) => zone.id === zoneId);
     if (!def) return;
@@ -1267,6 +1361,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this._registerUiKeyHandler();
     this._applyFilters(root);
     this._updateWeaponInfo(inv, root);
+    this._buildContextMenu(root);
     return root;
   }
 
@@ -1275,6 +1370,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this.dragItemId = itemId;
     this.dragRotated = false;
     this.dragSource = source;
+    this.dragSplit = ev.shiftKey ? 'half' : ((ev.ctrlKey || ev.metaKey) ? 'one' : null);
     ev.dataTransfer?.setData('text/plain', itemId);
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
     const target = ev.currentTarget as HTMLElement | null;
@@ -1286,6 +1382,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this.dragItemId = null;
     this.dragRotated = false;
     this.dragSource = null;
+    this.dragSplit = null;
     const grid = this.element?.querySelector('.arpginv-grid') as HTMLElement | null;
     if (grid) this._clearDropHighlight(grid);
     this.element?.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
@@ -1299,10 +1396,22 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       this._warnUnavailableContainer(def);
       return false;
     }
-    const draggedId = this.dragItemId;
-    if (!draggedId) return false;
-    const item = this.actor?.items?.get?.(draggedId);
-    if (!item || !isInventoryItem(item)) return false;
+    const sourceId = this.dragItemId;
+    if (!sourceId) return false;
+    const sourceItem = this.actor?.items?.get?.(sourceId);
+    if (!sourceItem || !isInventoryItem(sourceItem)) return false;
+
+    // Shift or Ctrl drag splits a new stack off the source; only the new stack
+    // is dragged, so the original keeps the remainder in its original cell.
+    let draggedId = sourceId;
+    let item = sourceItem;
+    if (this.dragSplit && isItemStackable(sourceItem)) {
+      const split = await this._splitForDrag(sourceItem, this.dragSplit);
+      if (split) {
+        draggedId = split.id;
+        item = split;
+      }
+    }
 
     const inv = getActorInventory(this.actor);
     const zone = getInventoryZone(inv, zoneId);

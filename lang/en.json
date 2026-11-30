@@ -47,7 +47,14 @@
       "NoContainer": "No container",
       "NeedContainer": "You need a container to use {name}",
       "Results": "Results",
-      "CloseHelp": "Close shortcuts"
+      "CloseHelp": "Close shortcuts",
+      "ContextOpen": "Open Item Sheet",
+      "ContextDuplicate": "Duplicate",
+      "ContextDelete": "Delete",
+      "ContextCopyLink": "Copy Link",
+      "ContextDeleteTitle": "Delete Item",
+      "ContextDeleteContent": "Delete {name}?",
+      "CopiedLink": "Item link copied to clipboard."
     },
     "Keybindings": {
       "OpenInventory": {

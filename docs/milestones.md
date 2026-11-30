@@ -110,6 +110,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Límite de apilamiento autoritativo: exceso de cantidad se divide en stacks nuevos (5 + 1) sin agrandar el límite; texto blanco en modo oscuro (0.8.17)
 - [x] Fusión al soltar stacks: 4 + 4 con límite 8 se unen en uno solo; 5 + 5 llenan uno a 8 y dejan 2 en otro stack (0.8.18)
 - [x] Sincronización del conteo del placement con la cantidad real del Item: 8 + 1 con límite 10 fusiona en 9 (0.8.19)
+- [x] Menú contextual de Foundry al clic derecho y división con Shift (mitad redondeada arriba) o Ctrl (uno) al arrastrar stacks (0.8.20)
 
 ## M9 — Public API & extensibility (0.9.0) 🔲
 - [ ] API pública documentada

@@ -1,6 +1,6 @@
 # AGENT.md — Guía del agente de desarrollo
 
-> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.8.19**.
+> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.8.20**.
 
 ---
 
@@ -180,4 +180,4 @@ Permisos: el GM edita cualquier actor; un jugador solo edita los actores que pos
 
 ---
 
-_Última actualización: 0.8.19 (conteo del placement siempre sincronizado con la cantidad real del Item; 8 + 1 da 9)._
+_Última actualización: 0.8.20 (menú contextual de Foundry con clic derecho y división de stacks con Shift/Ctrl al arrastrar)._
