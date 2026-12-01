@@ -39,7 +39,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 
 ## M4 — Drag & Drop (0.4.0) ✅
 - [x] DnD con snap, preview, validación
-- [x] Rotación con tecla, cancelación
+- [x] Rotación con tecla, cancelación (fix fiabilidad R durante drag nativo en 0.10.7)
 - [x] Apilado automático y split (stack)
 - [x] Auto-colocación inicial de items
 - [x] Correcciones de colocación/hit-testing y normalización (0.4.13)

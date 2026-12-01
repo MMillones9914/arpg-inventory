@@ -207,4 +207,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.0 (M9: API pública, hooks propios y puntos de extensibilidad para otros módulos)._
+_Última actualización: 0.10.7 (fix rotación R durante drag nativo, drop externo al grid, toggle mandoble y huecos de layout/render)._

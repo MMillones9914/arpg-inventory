@@ -137,6 +137,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _dragKeyHandler: ((ev: KeyboardEvent) => void) | null = null;
   _uiKeyHandler: ((ev: KeyboardEvent) => void) | null = null;
   _tooltipEl: HTMLElement | null = null;
+  _updateDragPreview: ((clientX: number, clientY: number) => void) | null = null;
 
   constructor(options: any = {}) {
     super(options);
@@ -1482,13 +1483,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       grid.appendChild(el);
     }
 
-    // Drag over: highlight the exact target cells using viewport geometry.
-    grid.addEventListener('dragover', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this._lastMouse = { x: ev.clientX, y: ev.clientY };
+    const updateDragPreview = (clientX: number, clientY: number) => {
+      this._lastMouse = { x: clientX, y: clientY };
       if (!this.dragItemId) return;
-      const cell = this._cellFromPoint(grid, ev.clientX, ev.clientY);
+      const cell = this._cellFromPoint(grid, clientX, clientY);
       const item = this.actor?.items?.get?.(this.dragItemId);
       if (!cell || !item) {
         this._clearDropHighlight(grid);
@@ -1512,6 +1510,14 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const valid = !!placed || !!swap;
       this._highlightCells(grid, cell.x, cell.y, gridDims, valid);
       this._setDropHighlight(grid, valid);
+    };
+    this._updateDragPreview = updateDragPreview;
+
+    // Drag over: highlight the exact target cells using viewport geometry.
+    grid.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      updateDragPreview(ev.clientX, ev.clientY);
     });
 
     grid.addEventListener('drop', async (ev) => {
@@ -1526,23 +1532,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       await this._dropExternalItem(ev, this.activeZone, cell.x, cell.y);
     });
 
-    if (!this._dragKeyHandler) {
-      this._dragKeyHandler = (ev) => {
-        if (!this.dragItemId || ev.code !== 'KeyR') return;
-        const item = this.actor?.items?.get?.(this.dragItemId);
-        if (!item || !getItemGrid(item).rotatable) return;
-        this.dragRotated = !this.dragRotated;
-        const liveGrid = this.element?.querySelector('.arpginv-grid') as HTMLElement | null;
-        if (liveGrid && this._lastMouse) {
-          liveGrid.dispatchEvent(new MouseEvent('dragover', {
-            clientX: this._lastMouse.x,
-            clientY: this._lastMouse.y,
-            bubbles: true
-          }));
-        }
-      };
-      document.addEventListener('keydown', this._dragKeyHandler);
-    }
+    // Drag rotation is attached on dragstart via capture listener so R works
+    // reliably while a native drag is active.
 
     const ux = this._buildFilterBar();
     // Replace dynamic pane content; template provides the shell to avoid duplicates.
@@ -1584,11 +1575,36 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this.dragRotated = false;
     this.dragSource = source;
     this.dragSplit = ev.shiftKey ? 'half' : ((ev.ctrlKey || ev.metaKey) ? 'one' : null);
+    this._lastMouse = { x: ev.clientX, y: ev.clientY };
     ev.dataTransfer?.setData('text/plain', itemId);
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
     const target = ev.currentTarget as HTMLElement | null;
     target?.classList.add('dragging');
+    this._attachDragRotateListener();
     target?.addEventListener('dragend', () => this._endDrag(), { once: true });
+  }
+
+  _attachDragRotateListener() {
+    this._detachDragRotateListener();
+    this._dragKeyHandler = (ev: KeyboardEvent) => {
+      if (!this.dragItemId) return;
+      const isRotate = ev.code === 'KeyR' || ev.key === 'r' || ev.key === 'R';
+      if (!isRotate) return;
+      const item = this.actor?.items?.get?.(this.dragItemId);
+      if (!item || !getItemGrid(item).rotatable) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.dragRotated = !this.dragRotated;
+      if (this._lastMouse) this._updateDragPreview?.(this._lastMouse.x, this._lastMouse.y);
+    };
+    document.addEventListener('keydown', this._dragKeyHandler, true);
+  }
+
+  _detachDragRotateListener() {
+    if (this._dragKeyHandler) {
+      document.removeEventListener('keydown', this._dragKeyHandler, true);
+      this._dragKeyHandler = null;
+    }
   }
 
   _endDrag() {
@@ -1596,6 +1612,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this.dragRotated = false;
     this.dragSource = null;
     this.dragSplit = null;
+    this._updateDragPreview = null;
+    this._detachDragRotateListener();
     const grid = this.element?.querySelector('.arpginv-grid') as HTMLElement | null;
     if (grid) this._clearDropHighlight(grid);
     this.element?.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
@@ -1931,10 +1949,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   }
 
   async close(options: any = {}) {
-    if (this._dragKeyHandler) {
-      document.removeEventListener('keydown', this._dragKeyHandler);
-      this._dragKeyHandler = null;
-    }
+    this._detachDragRotateListener();
     if (this._uiKeyHandler) {
       document.removeEventListener('keydown', this._uiKeyHandler);
       this._uiKeyHandler = null;
