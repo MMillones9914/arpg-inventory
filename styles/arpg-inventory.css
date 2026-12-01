@@ -427,6 +427,20 @@
   background: rgba(0, 0, 0, 0.78);
   overflow: hidden;
   cursor: pointer;
+  transition: filter 120ms ease, opacity 120ms ease, border-color 120ms ease;
+}
+
+.arpginv-slot__hands-toggle.is-inactive {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.55;
+  border-color: rgba(180, 180, 180, 0.75);
+}
+
+.arpginv-slot__hands-toggle.is-active {
+  filter: none;
+  opacity: 1;
+  border-color: rgba(255, 213, 79, 0.95);
+  box-shadow: 0 0 4px rgba(255, 213, 79, 0.45);
 }
 
 .arpginv-slot__hands-toggle img {

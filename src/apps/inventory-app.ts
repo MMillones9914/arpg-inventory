@@ -277,15 +277,28 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!isMain && !isOff) return false;
     const next = item.getFlag?.(MODULE_ID, 'twoHanded') !== true;
     await item.setFlag(MODULE_ID, 'twoHanded', next);
-    // Foundry's own attack mode follows the holding mode, so attack and damage
-    // rolls use the versatile die without asking the player again.
     await syncAttackMode(item, next);
     const slots = next ? ['mainhand', 'offhand'] : ['mainhand'];
     const displaced = this._assignEquipmentSlots(inv, itemId, slots);
-    if (!(await this._saveInventory(inv))) return false;
+    inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
+    inv.weaponSets.sets[inv.weaponSets.active] = captureWeaponSet(inv.equipment);
+    // Displaced items (e.g. shield when going two-handed) go back to main bag.
     for (const id of displaced) {
-      await this._syncItemEquipped(this.actor?.items?.get?.(id), false);
+      const displacedItem = this.actor?.items?.get?.(id);
+      if (displacedItem && !this._placeInMainBag(inv, displacedItem)) {
+        inv.placements[id] ??= null; // autoPlaceAll will try on render
+      }
     }
+    if (!(await this._saveInventory(inv))) return false;
+    const updates = new Map<string, any>();
+    for (const id of displaced) {
+      const displacedItem = this.actor?.items?.get?.(id);
+      this._syncItemEquipped(displacedItem, false, updates);
+      if (String(inv.placements?.[id] ?? 'missing') !== 'missing') {
+        this._syncItemPlacement(displacedItem, 'main', updates);
+      }
+    }
+    await flushItemUpdates(this.actor, updates);
     this.render(true);
     return true;
   }
@@ -1280,12 +1293,14 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           const primary = slot.id === 'mainhand'
             || (slot.id === 'offhand' && String(inv.equipment?.mainhand ?? '') !== String(item.id));
           if (primary) {
+            const activeTwoHanded = this._usesTwoHands(item);
             const toggle = document.createElement('button');
             toggle.type = 'button';
-            toggle.className = 'arpginv-slot__hands-toggle';
+            toggle.className = `arpginv-slot__hands-toggle ${activeTwoHanded ? 'is-active' : 'is-inactive'}`;
             toggle.draggable = false;
-            toggle.title = this._usesTwoHands(item) ? 'Volver a una mano' : 'Usar a dos manos';
+            toggle.title = activeTwoHanded ? 'Volver a una mano' : 'Usar a dos manos';
             toggle.setAttribute('aria-label', toggle.title);
+            toggle.setAttribute('aria-pressed', String(activeTwoHanded));
             const toggleIcon = document.createElement('img');
             toggleIcon.src = TWO_HANDS_ICON;
             toggleIcon.alt = '';

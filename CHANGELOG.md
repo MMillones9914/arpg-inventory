@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.5] - 2026-12-01
+
+### Fixed
+- Versatile hand toggle now shows clear state: inactive/1-hand in grey, active/2-hands in full color.
+- When switching a versatile weapon to two hands while a shield/offhand is equipped, the displaced offhand is returned to the main bag (or marked for auto-place) immediately and its Foundry equipped/container state is synced, so it no longer disappears until weapon set swap.
+
 ## [0.10.4] - 2026-12-01
 
 ### Fixed
