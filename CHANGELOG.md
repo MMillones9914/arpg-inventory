@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.3] - 2026-12-01
+
+### Fixed
+- Fixed large blank space above weapon sets by rebuilding the inventory pane content with `replaceChildren(...)` instead of appending template shell nodes again, preventing duplicated layout blocks.
+
 ## [0.10.2] - 2026-12-01
 
 ### Fixed

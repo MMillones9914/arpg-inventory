@@ -1224,6 +1224,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const weaponInfo = root.querySelector('.arpginv-weapon-info') as HTMLElement;
     const weaponInfoWrap = root.querySelector('.arpginv-weapon-info-wrap') as HTMLElement;
     const setBar = root.querySelector('.arpginv-weapon-sets') as HTMLElement;
+    const weaponPair = root.querySelector('.arpginv-weapon-pair') as HTMLElement;
+    weaponBar.replaceChildren();
+    weaponPair.replaceChildren();
     setBar.replaceChildren();
     for (const setId of WEAPON_SET_IDS) {
       const btn = document.createElement('button');
@@ -1237,8 +1240,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       btn.addEventListener('click', async (ev) => { ev.preventDefault(); ev.stopPropagation(); await this._selectWeaponSet(setId); });
       setBar.appendChild(btn);
     }
-    const weaponPair = root.querySelector('.arpginv-weapon-pair') as HTMLElement;
-
     const equipment = root.querySelector('.arpginv-equipment') as HTMLElement;
     const portrait = root.querySelector('.arpginv-equipment__portrait') as HTMLImageElement;
     if (portrait) portrait.src = context.art;
@@ -1343,9 +1344,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         frame.appendChild(slotEl);
       }
     }
-    weaponBar.appendChild(weaponPair);
-    weaponBar.insertBefore(weaponInfoWrap, weaponPair);
-    equipment.appendChild(frame);
+    // Add mainhand before weaponInfoWrap in final order: mainhand, infoWrap, weaponPair
+    const mainhandEl = weaponBar.querySelector('[data-slot="mainhand"]');
+    weaponBar.replaceChildren();
+    if (mainhandEl) weaponBar.appendChild(mainhandEl);
+    weaponBar.append(weaponInfoWrap, weaponPair);
+
 
     // Zone tabs (main + containers).
     const tabs = document.createElement('div');
@@ -1522,9 +1526,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
 
     const ux = this._buildFilterBar();
-    inventoryPane.append(weaponBar, weightBar, tabs, ux, info, grid);
-    layout.append(equipment, inventoryPane);
-    root.append(layout);
+    // Replace dynamic pane content; template provides the shell to avoid duplicates.
+    inventoryPane.replaceChildren(weaponBar, weightBar, tabs, ux, info, grid);
 
     root.addEventListener('mouseover', (ev) => {
       const target = (ev.target as HTMLElement)?.closest<HTMLElement>('[data-item-id]');
