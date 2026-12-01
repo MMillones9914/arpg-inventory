@@ -119,10 +119,10 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Vuelta a 2 sets `I`/`II` a ancho completo; las armas guardadas solo en el set III retirado vuelven al inventario principal al migrar (0.8.26)
 - [x] 0.9.0 refactor de rendimiento/mantenibilidad: batch de updates embebidos, plantilla Handlebars shell, SCSS source compilado en build
 
-## M9 — Public API & extensibility (0.9.0) 🔲
-- [ ] API pública documentada
-- [ ] Hooks propios
-- [ ] Compatibilidad con otros módulos
+## M9 — Public API & extensibility (0.10.0) ✅
+- [x] API pública documentada en `docs/api.md` y expuesta en `game.modules.get('arpg-inventory').api` / `globalThis.arpgInventory`
+- [x] Hooks propios: `arpgInventory.ready`, `arpgInventory.inventorySaved`, `arpgInventory.inventorySaveConflict`
+- [x] Compatibilidad para otros módulos: open/close/toggle inventory, lectura/escritura de inventario, grid/stack/properties de items, permisos y clase `InventoryApp`
 
 ## M10 — Polish, performance & release (1.0.0) 🔲
 - [ ] Performance y accesibilidad final

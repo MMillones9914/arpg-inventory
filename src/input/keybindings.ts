@@ -5,7 +5,11 @@ import { playInventorySound } from '../utils/sound';
 import { canViewInventory } from '../data/permissions';
 import { isInventoryBatchActive } from '../utils/inventory-batch';
 
-let appInstance = null;
+let appInstance: any = null;
+
+export function getInventoryAppInstance() {
+  return appInstance;
+}
 
 export function refreshInventoryForActor(actor?: any) {
   if (isInventoryBatchActive()) return;
@@ -23,33 +27,53 @@ function isTypingTarget(target: any): boolean {
   return !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 }
 
-export function openInventory() {
+function resolveActor(actor?: any) {
+  if (actor) return actor;
+  try {
+    const controlled = (canvas as any)?.tokens?.controlled?.[0]?.actor;
+    if (controlled) return controlled;
+    if ((game as any).user?.character) return (game as any).user.character;
+  } catch (e) {}
+  return null;
+}
+
+export function openInventory(actor?: any) {
   try {
     if (isTypingTarget(document.activeElement)) return;
-    let actor = null;
-    try {
-      const controlled = canvas?.tokens?.controlled?.[0]?.actor;
-      if (controlled) actor = controlled;
-      else if (game.user?.character) actor = game.user.character;
-    } catch (e) {}
-    if (actor && !canViewInventory(game?.user, actor)) {
+    const target = resolveActor(actor);
+    if (target && !canViewInventory((game as any)?.user, target)) {
       ui?.notifications?.warn?.('You cannot view this inventory');
       return;
     }
-    if (appInstance?.rendered && (!actor || appInstance.actor === actor)) {
-      appInstance.close();
-      playInventorySound('close');
+    if (appInstance?.rendered && (!target || appInstance.actor === target)) {
+      appInstance.bringToFront?.();
       return;
     }
-    if (!appInstance || (actor && appInstance.actor !== actor)) {
+    if (!appInstance || (target && appInstance.actor !== target)) {
       if (appInstance?.rendered) appInstance.close();
-      appInstance = new InventoryApp({ actor });
+      appInstance = new InventoryApp({ actor: target });
     }
     appInstance.render(true);
     playInventorySound('open');
   } catch (e) {
     warn('Failed to open inventory', e);
   }
+}
+
+export function closeInventory() {
+  if (appInstance?.rendered) {
+    appInstance.close();
+    playInventorySound('close');
+  }
+}
+
+export function toggleInventory(actor?: any) {
+  const target = resolveActor(actor);
+  if (appInstance?.rendered && (!target || appInstance.actor === target)) {
+    closeInventory();
+    return;
+  }
+  openInventory(target);
 }
 
 export function registerKeybindings() {
@@ -60,7 +84,7 @@ export function registerKeybindings() {
       hint:'ARPGINV.Keybindings.OpenInventory.Hint',
       editable: [{ key:'KeyB' }],
       onDown: () => {
-        openInventory();
+        toggleInventory();
         return true;
       },
       restricted: false
@@ -77,7 +101,7 @@ export function registerFallbackKeydown() {
   document.addEventListener('keydown', (ev) => {
     if (ev.code !=='KeyB' || ev.repeat) return;
     if (isTypingTarget(ev.target)) return;
-    openInventory();
+    toggleInventory();
   });
   log('Fallback keydown (B) registered');
 }

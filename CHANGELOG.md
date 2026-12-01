@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.0] - 2026-12-01
+
+### Added
+- M9 Public API & extensibility: `game.modules.get('arpg-inventory').api` and `globalThis.arpgInventory`, with open/close/toggle, inventory/item read-write helpers, permission helpers, and `InventoryApp` export.
+- Own hooks: `arpgInventory.ready`, `arpgInventory.inventorySaved`, `arpgInventory.inventorySaveConflict`.
+- Public API documentation in `docs/api.md`.
+
+### Changed
+- Keybinding/open behavior supports toggle; `openInventory(actor?)` can target a specific actor.
+
 ## [0.9.0] - 2026-12-01
 
 ### Changed

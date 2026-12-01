@@ -1,6 +1,6 @@
 # AGENT.md — Guía del agente de desarrollo
 
-> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.9.0**.
+> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.10.0**.
 
 ---
 
@@ -172,8 +172,8 @@ Permisos: el GM edita cualquier actor; un jugador solo edita los actores que pos
 | M5 Equipment & containers | 0.5.0 | ✅ |
 | M6 D&D 5e integration | 0.6.0 | ✅ |
 | M7 UX, accessibility & theming | 0.7.0 | ✅ |
-| M8 Multiplayer & sync | 0.8.0 | 🔲 |
-| M9 Public API & extensibility | 0.9.0 | 🔲 |
+| M8 Multiplayer & sync | 0.8.0 | ✅ |
+| M9 Public API & extensibility | 0.10.0 | ✅ |
 | M10 Polish & release | 1.0.0 | 🔲 |
 
 ---
@@ -188,4 +188,23 @@ Permisos: el GM edita cualquier actor; un jugador solo edita los actores que pos
 
 ---
 
-_Última actualización: 0.9.0 (batch de updates embebidos, Handlebars shell, SCSS source; mantiene 2 sets I/II a ancho completo)._
+## 10. API pública (M9)
+
+La API se expone al estar `ready` en:
+
+- `game.modules.get('arpg-inventory').api`
+- `globalThis.arpgInventory`
+- Hook: `Hooks.on('arpgInventory.ready', (api) => { ... })`
+
+Funciones principales: `openInventory(actor?)`, `closeInventory()`, `toggleInventory(actor?)`, `getActorInventory(actor)`, `setActorInventory(actor, inv, options?)`, `getItemGrid(item)`, `setItemGrid(item, grid)`, `getItemStack(item)`, `getItemProperties(item)`, `setItemProperties(item, props)`, `canEditInventory(user, actor)`, `canViewInventory(user, actor)`, y la clase `InventoryApp`.
+
+Hooks propios:
+- `arpgInventory.ready(api)` — API disponible.
+- `arpgInventory.inventorySaved({ actor, inventory, result, app })` — guardado aplicado.
+- `arpgInventory.inventorySaveConflict({ actor, inventory, result, app })` — conflicto de revisión.
+
+Ver `docs/api.md` para detalles y ejemplos.
+
+---
+
+_Última actualización: 0.10.0 (M9: API pública, hooks propios y puntos de extensibilidad para otros módulos)._

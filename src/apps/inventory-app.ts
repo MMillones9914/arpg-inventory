@@ -174,9 +174,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   /** Save with revision checking; reload on conflict instead of overwriting. */
   async _saveInventory(inv: any): Promise<boolean> {
     const result = await setActorInventory(this.actor, inv);
-    if (result.applied) return true;
+    if (result.applied) {
+      Hooks.callAll('arpgInventory.inventorySaved', { actor: this.actor, inventory: inv, result, app: this });
+      return true;
+    }
     if (result.conflict) {
       ui?.notifications?.warn?.('Inventory changed elsewhere; reloaded your copy');
+      Hooks.callAll('arpgInventory.inventorySaveConflict', { actor: this.actor, inventory: inv, result, app: this });
       this.render(true);
     }
     return false;

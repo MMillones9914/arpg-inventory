@@ -418,6 +418,14 @@ export async function splitOverflowStacks(actor: any): Promise<boolean> {
   return changed;
 }
 
+
+export function getItemProperties(item: any) {
+  return {
+    grid: getItemGrid(item),
+    stack: getItemStack(item),
+    stackable: isItemStackable(item)
+  };
+}
 /** Save dimensions, stackable state and stack limit together from the properties window. */
 export async function setItemProperties(item: any, props: any): Promise<boolean> {
   if (!item || (typeof item.update !== 'function' && typeof item.setFlag !== 'function')) return false;
