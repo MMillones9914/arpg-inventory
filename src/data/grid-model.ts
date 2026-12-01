@@ -3,10 +3,10 @@
 
 import { MAX_GRID_COLS, spacesFromWeight, squareGrid } from './container-capacity';
 
-export const INVENTORY_SCHEMA_VERSION = 4;
+export const INVENTORY_SCHEMA_VERSION = 5;
 
-/** Three weapon loadouts per actor, shown above the weapon description. */
-export const WEAPON_SET_IDS = ['I', 'II', 'III'] as const;
+/** Two weapon loadouts per actor, shown above the weapon description. */
+export const WEAPON_SET_IDS = ['I', 'II'] as const;
 export type WeaponSetId = (typeof WEAPON_SET_IDS)[number];
 
 /** Every grid keeps the same width; only the number of rows changes. */
@@ -245,7 +245,7 @@ function normalizeWeaponSet(raw: any) {
   return { mainhand: hand(source.mainhand), offhand: hand(source.offhand) };
 }
 
-/** Normalize the saved I/II/III loadouts; the active set defaults to I. */
+/** Normalize the saved I/II loadouts; the active set defaults to I. */
 export function normalizeWeaponSets(raw: any = {}) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const saved = source.sets && typeof source.sets === 'object' ? source.sets : {};
@@ -314,11 +314,29 @@ export function migrateInventory(raw: any, settings: any = {}) {
   data.capacity = normalizeCapacity(data.capacity, settings, MAIN_GRID_COLS);
   if (!data.placements || typeof data.placements !== 'object') data.placements = {};
   data.equipment = normalizeEquipment(data.equipment);
-  // v2 -> v3/v4: weapon loadouts. Existing hands become set I so upgrading
+  // v2 -> v3+: weapon loadouts. Existing hands become set I so upgrading
   // players keep their current weapons when they first switch sets.
   const hadWeaponSets = data.weaponSets && typeof data.weaponSets === 'object';
+  const legacySets = hadWeaponSets && data.weaponSets?.sets && typeof data.weaponSets.sets === 'object'
+    ? data.weaponSets.sets
+    : {};
   data.weaponSets = normalizeWeaponSets(data.weaponSets);
-  if (!hadWeaponSets) data.weaponSets.sets.I = captureWeaponSet(data.equipment);
+  if (!hadWeaponSets) {
+    data.weaponSets.sets.I = captureWeaponSet(data.equipment);
+  } else {
+    // v4 -> v5: dropping set III. Any weapons stored only in III return to
+    // the main inventory as unplaced items so auto-place can find them a cell.
+    const setIII = legacySets.III && typeof legacySets.III === 'object' ? legacySets.III : {};
+    for (const slot of ['mainhand', 'offhand'] as const) {
+      const id = typeof (setIII as any)[slot] === 'string' ? String((setIII as any)[slot]) : null;
+      if (!id) continue;
+      const inIorII = WEAPON_SET_IDS.some((setId) => {
+        const set = data.weaponSets.sets[setId];
+        return String(set.mainhand) === id || String(set.offhand) === id;
+      });
+      if (!inIorII && !(id in data.placements)) data.placements[id] = null;
+    }
+  }
   const savedContainers = Array.isArray(data.containers) ? data.containers : DEFAULT_CONTAINERS;
   data.containers = savedContainers.map((c: any, i: number) => normalizeContainer(c, i, settings));
   data.containerOrder = Array.isArray(data.containerOrder)

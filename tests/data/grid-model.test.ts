@@ -24,7 +24,7 @@ import {
 describe('grid-model', () => {
   it('creates empty inventory with defaults, slots and containers', () => {
     const inv = createEmptyInventory({ defaultCols: 5, defaultRows: 4 });
-    expect(inv.version).toBe(4);
+    expect(inv.version).toBe(5);
     expect(inv.capacity.cols).toBe(10);
     expect(inv.capacity.rows).toBe(3);
     expect(inv.capacity.spaces).toBe(25);
@@ -42,8 +42,7 @@ describe('grid-model', () => {
       active: 'I',
       sets: {
         I: { mainhand: null, offhand: null },
-        II: { mainhand: null, offhand: null },
-        III: { mainhand: null, offhand: null }
+        II: { mainhand: null, offhand: null }
       }
     });
     expect(inv.containers).toHaveLength(2);
@@ -53,7 +52,7 @@ describe('grid-model', () => {
   it('migrates v0 with items map', () => {
     const raw = { items: { a: { position: { x: 1, y: 2 } } } };
     const inv = migrateInventory(raw);
-    expect(inv.version).toBe(4);
+    expect(inv.version).toBe(5);
     expect(inv.placements.a).toEqual({ x: 1, y: 2 });
   });
 
@@ -65,24 +64,46 @@ describe('grid-model', () => {
       containers: []
     };
     const inv = migrateInventory(raw);
-    expect(inv.version).toBe(4);
+    expect(inv.version).toBe(5);
     expect(inv.weaponSets.active).toBe('I');
     expect(inv.weaponSets.sets.I).toEqual({ mainhand: 'sword', offhand: 'dagger' });
     expect(inv.weaponSets.sets.II).toEqual({ mainhand: null, offhand: null });
-    expect(inv.weaponSets.sets.III).toEqual({ mainhand: null, offhand: null });
   });
 
   it('normalizes loadouts and stores a two-handed weapon once', () => {
-    const sets = normalizeWeaponSets({ active: 'IV', sets: { II: { mainhand: 'staff', offhand: 7 } } });
-    expect(WEAPON_SET_IDS).toEqual(['I', 'II', 'III']);
+    const sets = normalizeWeaponSets({ active: 'III', sets: { II: { mainhand: 'staff', offhand: 7 } } });
+    expect(WEAPON_SET_IDS).toEqual(['I', 'II']);
     expect(sets.active).toBe('I');
     expect(sets.sets.I).toEqual({ mainhand: null, offhand: null });
     expect(sets.sets.II).toEqual({ mainhand: 'staff', offhand: null });
-    expect(sets.sets.III).toEqual({ mainhand: null, offhand: null });
     expect(captureWeaponSet({ mainhand: 'staff', offhand: 'staff' }))
       .toEqual({ mainhand: 'staff', offhand: null });
     expect(captureWeaponSet({ mainhand: 'sword', offhand: 'shield' }))
       .toEqual({ mainhand: 'sword', offhand: 'shield' });
+  });
+
+  it('returns weapons stored only in removed set III to main placements on migrate', () => {
+    const raw = {
+      version: 4,
+      equipment: {},
+      placements: {},
+      containers: [],
+      weaponSets: {
+        active: 'III',
+        sets: {
+          I: { mainhand: 'a', offhand: null },
+          II: { mainhand: null, offhand: null },
+          III: { mainhand: 'b', offhand: 'c' }
+        }
+      }
+    };
+    const inv = migrateInventory(raw);
+    expect(inv.version).toBe(5);
+    expect(inv.weaponSets.active).toBe('I');
+    expect(inv.weaponSets.sets.III).toBeUndefined();
+    expect(inv.placements.b).toBeNull();
+    expect(inv.placements.c).toBeNull();
+    expect(inv.placements.a).toBeUndefined();
   });
 
   it('normalizes placements to actor items and prunes stale ids everywhere', () => {
