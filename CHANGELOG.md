@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.4] - 2026-12-01
+
+### Fixed
+- Removed static placeholder grid from Handlebars template/fallback. JS builds the active zone grid dynamically and now only that grid is inserted, fixing the duplicated blank grid space above weapon sets.
+
 ## [0.10.3] - 2026-12-01
 
 ### Fixed
