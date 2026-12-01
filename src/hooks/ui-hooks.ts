@@ -1,6 +1,7 @@
 import { log, warn } from '../utils/logger';
 import { InventoryApp } from '../apps/inventory-app';
 import { ItemPropertiesApp } from '../apps/item-properties-app';
+import { toggleInventory } from '../input/keybindings';
 
 const PROPERTIES_LABEL = 'ARPG Propiedades';
 const CONTROL_ACTION = 'arpgProperties';
@@ -77,7 +78,7 @@ export function registerUiHooks() {
     btn.className = 'arpg-open-btn';
     btn.textContent = 'Inventory (B)';
     btn.addEventListener('click', () => {
-      new InventoryApp({ actor }).render(true);
+      toggleInventory(actor);
     });
     header.appendChild(btn);
     log('Injected inventory button');

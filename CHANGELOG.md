@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.2] - 2026-12-01
+
+### Fixed
+- Fixed blank duplicate window artifact when opening inventory by removing the conflicting `arpg-inventory` class from the rendered root template (AppV2 window already has that class).
+- Inventory header button now toggles the shared inventory app instead of creating a new instance.
+
 ## [0.10.1] - 2026-12-01
 
 ### Fixed

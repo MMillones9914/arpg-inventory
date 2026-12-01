@@ -146,7 +146,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: 'arpg-inventory-inventory',
     classes: ['arpg-inventory'],
-    window: { title: 'ARPG Inventory' },
+    window: { title: 'ARPG Inventory', resizable: true },
     position: { width: 710, height: 620 }
   };
 
@@ -1157,7 +1157,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   async _renderHTML() {
     if (!this.actor) {
       const empty = document.createElement('div');
-      empty.className = `arpg-inventory arpg-inventory__root ${this._themeClass()}`;
+      empty.className = `arpginv-root arpg-inventory__root ${this._themeClass()}`;
       empty.textContent = 'No actor selected.';
       return empty;
     }
@@ -1203,7 +1203,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     } catch (e) {
       warn('Handlebars render failed, using fallback shell', e);
       root = document.createElement('div');
-      root.className = `arpg-inventory arpg-inventory__root ${this._themeClass()}`;
+      root.className = `arpginv-root arpg-inventory__root ${this._themeClass()}`;
       root.dataset.arpgMenuRoot = this.contextMenuId;
       root.innerHTML = `<div class="arpginv-layout"><div class="arpginv-equipment"><img class="arpginv-equipment__portrait" src="${context.art}" alt=""/><div class="arpginv-equipment__frame"></div></div><div class="arpginv-inventory-pane" style="width:${paneWidth}px"><div class="arpginv-weapon-bar"><div class="arpginv-weapon-info-wrap"><div class="arpginv-weapon-sets"></div><div class="arpginv-weapon-info"></div></div><div class="arpginv-weapon-pair"></div></div><div class="arpginv-weight"><div class="arpginv-weight__fill"></div><span class="arpginv-weight__label"></span></div><div class="arpginv-tabs"></div><div class="arpginv-ux"></div><div class="arpginv-zone-info"></div><div class="arpginv-grid"></div></div></div>`;
     }
