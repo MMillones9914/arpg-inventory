@@ -1,0 +1,51 @@
+/* ARPG Inventory styles - SCSS source (0.9). Compiled to styles/arpg-inventory.css. */
+/* Error: expected "{".
+ *    ,
+ * 85 |   overflow-x: hidden;
+ *    |                     ^
+ *    '
+ *   src/styles/arpg-inventory.scss 85:21  root stylesheet */
+
+body::before {
+  font-family: "Source Code Pro", "SF Mono", Monaco, Inconsolata, "Fira Mono",
+      "Droid Sans Mono", monospace, monospace;
+  white-space: pre;
+  display: block;
+  padding: 1em;
+  margin-bottom: 1em;
+  border-bottom: 2px solid black;
+  content: 'Error: expected "{".\a    \2577 \a 85 \2502    overflow-x: hidden;\a    \2502                      ^\a    \2575 \a   src/styles/arpg-inventory.scss 85:21  root stylesheet';
+}
+
+.arpginv-weight {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  height: 18px;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--color-border, #999);
+  border-radius: 4px;
+  margin-bottom: var(--arpginv-space);
+  overflow: hidden;
+}
+
+.arpginv-weight__fill {
+  height: 100%;
+  background: #4caf50;
+  transition: width 0.2s ease;
+}
+
+.arpginv-weight__fill--warn { background: #ff9800; }
+.arpginv-weight__fill--over { background: #f44336; }
+
+.arpginv-weight__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}

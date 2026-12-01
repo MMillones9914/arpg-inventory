@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.9.0] - 2026-12-01
+
+### Changed
+- Major internal refactor for responsiveness: inventory actions now batch embedded Item document updates into a single `updateEmbeddedDocuments` call where possible, reducing sequential Foundry writes during equip/move/stack/weapon-set changes.
+- Item property saves now use a single `item.update(...)` for grid/stack flags.
+- Added a Handlebars shell template (`templates/inventory.hbs`) preloaded on init; rendering still binds interactive behavior in TypeScript for compatibility while preparing the UI for future partial-render work.
+- Added SCSS source (`src/styles/arpg-inventory.scss`) compiled to `styles/arpg-inventory.css` as part of build for maintainability.
+
+### Notes
+- Handlebars/SCSS are maintainability/refactor groundwork; the main perceived performance gain comes from batched document updates, not from template/CSS technology alone.
+
 ## [0.8.26] - 2026-12-01
 
 ### Changed

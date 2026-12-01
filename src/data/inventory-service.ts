@@ -301,7 +301,7 @@ export function getItemGrid(item: any) {
 
 /** Persist edited dimensions on the Item; the updateItem hook reflows the grids. */
 export async function setItemGrid(item: any, grid: any): Promise<boolean> {
-  if (!item || typeof item.setFlag !== 'function') return false;
+  if (!item || (typeof item.update !== 'function' && typeof item.setFlag !== 'function')) return false;
   if (!canEditInventory(game?.user, item?.parent ?? item)) return false;
   const next = normalizeItemGrid(grid, getItemGrid(item));
   await item.setFlag(MODULE_ID, 'grid', {
@@ -420,16 +420,18 @@ export async function splitOverflowStacks(actor: any): Promise<boolean> {
 
 /** Save dimensions, stackable state and stack limit together from the properties window. */
 export async function setItemProperties(item: any, props: any): Promise<boolean> {
-  if (!item || typeof item.setFlag !== 'function') return false;
+  if (!item || (typeof item.update !== 'function' && typeof item.setFlag !== 'function')) return false;
   if (!canEditInventory(game?.user, item?.parent ?? item)) return false;
   const grid = normalizeItemGrid(props?.grid, getItemGrid(item));
   const stackable = props?.stackable === true;
   const current = getItemStack(item).current;
   const requested = Math.floor(Number(props?.stackMax));
   const max = stackable ? Math.max(1, Math.min(99, Number.isFinite(requested) ? requested : 1)) : 1;
-  await item.setFlag(MODULE_ID, 'grid', { w: grid.w, h: grid.h, rotatable: grid.rotatable });
-  await item.setFlag(MODULE_ID, 'stackable', stackable);
-  await item.setFlag(MODULE_ID, 'stack', { current, max });
+  await item.update({
+    [`flags.${MODULE_ID}.grid`]: { w: grid.w, h: grid.h, rotatable: grid.rotatable },
+    [`flags.${MODULE_ID}.stackable`]: stackable,
+    [`flags.${MODULE_ID}.stack`]: { current, max }
+  });
   // Lowering the limit below the current quantity splits the excess into a new stack.
   await splitOverflowStacks(item.parent);
   return true;

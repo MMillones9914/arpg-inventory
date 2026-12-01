@@ -117,6 +117,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Dos sets de armas `I`/`II` sobre la descripción: al cambiar de set se equipan sus armas y se devuelven a la mochila las del set anterior, sin tocar armaduras ni accesorios (0.8.24)
 - [x] Tres sets de armas `I`/`II`/`III` a ancho completo; las armas de sets no activos se quedan guardadas en su set en vez de volver a la mochila (0.8.25)
 - [x] Vuelta a 2 sets `I`/`II` a ancho completo; las armas guardadas solo en el set III retirado vuelven al inventario principal al migrar (0.8.26)
+- [x] 0.9.0 refactor de rendimiento/mantenibilidad: batch de updates embebidos, plantilla Handlebars shell, SCSS source compilado en build
 
 ## M9 — Public API & extensibility (0.9.0) 🔲
 - [ ] API pública documentada

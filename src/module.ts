@@ -12,6 +12,11 @@ Hooks.once('init', () => {
   log(`Initializing ${MODULE_TITLE}`);
   registerSettings();
   registerUiHooks();
+  const load = (foundry as any)?.applications?.handlebars?.loadTemplates
+    ?? (globalThis as any).loadTemplates;
+  if (typeof load === 'function') {
+    void load(['modules/arpg-inventory/templates/inventory.hbs']);
+  }
 });
 
 Hooks.once('ready', () => {

@@ -46,6 +46,7 @@ import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
 import { withInventoryBatch } from '../utils/inventory-batch';
+import { deleteItems, flushItemUpdates, mergeItemUpdate } from '../utils/item-updates';
 import { pointToCell } from '../engine/grid-geometry';
 import {
   createGridState,
@@ -196,8 +197,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     return item?.system?.[field] !== undefined || !!item?.system?.schema?.fields?.[field];
   }
 
-  /** Persist a grid move on the Foundry item: unequipped and in the right zone. */
-  async _syncItemPlacement(item: any, zoneId: string) {
+  /** Collect a grid move on the Foundry item: unequipped and in the right zone. */
+  _syncItemPlacement(item: any, zoneId: string, updates?: Map<string, any>) {
     if (!item || !this.editable) return;
     const changes: any = {};
     if (this._supportsItemField(item, 'equipped') && item.system.equipped === true) {
@@ -207,18 +208,21 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const containerId = zoneId === 'main' ? null : zoneId;
       if (itemContainerId(item) !== containerId) changes['system.container'] = containerId;
     }
-    if (Object.keys(changes).length) await item.update(changes);
+    if (!Object.keys(changes).length) return;
+    if (updates) mergeItemUpdate(updates, String(item.id), changes);
+    else return item.update(changes);
   }
 
-  /** Persist an equipment-slot drop as a real dnd5e equipped item. */
-  async _syncItemEquipped(item: any, equipped: boolean) {
+  /** Collect an equipment-slot change as a real dnd5e equipped item. */
+  _syncItemEquipped(item: any, equipped: boolean, updates?: Map<string, any>) {
     if (!item || !this.editable) return;
     if (!this._supportsItemField(item, 'equipped')) return;
     const changes: any = { 'system.equipped': equipped };
     if (equipped && this._supportsItemField(item, 'container')) changes['system.container'] = null;
-    if (equipped) await syncAttackMode(item, item.getFlag?.(MODULE_ID, 'twoHanded') === true);
+    if (equipped) void syncAttackMode(item, item.getFlag?.(MODULE_ID, 'twoHanded') === true);
     if (item.system.equipped === equipped && !changes['system.container']) return;
-    await item.update(changes);
+    if (updates) mergeItemUpdate(updates, String(item.id), changes);
+    else return item.update(changes);
   }
 
   /** Does this weapon need both hands (including a versatile weapon set to 2H)? */
@@ -362,13 +366,15 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const id = inv.equipment?.[slot];
       if (id) equipped.add(String(id));
     }
+    const updates = new Map<string, any>();
     for (const id of previous) {
       if (equipped.has(id)) continue;
-      await this._syncItemEquipped(this.actor?.items?.get?.(id), false);
+      this._syncItemEquipped(this.actor?.items?.get?.(id), false, updates);
     }
     for (const id of equipped) {
-      await this._syncItemEquipped(this.actor?.items?.get?.(id), true);
+      this._syncItemEquipped(this.actor?.items?.get?.(id), true, updates);
     }
+    await flushItemUpdates(this.actor, updates);
 
     this.weaponInfoSlot = 'mainhand';
     playInventorySound('equip');
@@ -542,16 +548,18 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
   }
 
-  /** Apply a merged stack to its item after the inventory flag was saved. */
-  async _persistStack(targetId: string, placements: any) {
+  /** Collect a merged/split stack update to be flushed in one batch. */
+  _persistStack(targetId: string, placements: any, updates?: Map<string, any>) {
     if (!this.editable) return;
     const targetItem = this.actor.items.get(targetId);
     if (!targetItem) return;
     const stack = placements[targetId]?.stack ?? { current: 1, max: 1 };
-    await targetItem.update({
+    const changes = {
       'system.quantity': stack.current,
       [`flags.${MODULE_ID}.stack`]: { current: stack.current, max: stack.max }
-    });
+    };
+    if (updates) mergeItemUpdate(updates, targetId, changes);
+    else return targetItem.update(changes);
   }
 
   /**
@@ -1134,28 +1142,20 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!placed) return false;
     inv.placements = placed.placements;
     if (!(await this._saveInventory(inv))) return false;
-    await this._syncItemPlacement(item, 'main');
+    const updates = new Map<string, any>();
+    this._syncItemPlacement(item, 'main', updates);
+    await flushItemUpdates(this.actor, updates);
     playInventorySound('place');
     this.render(true);
     return true;
   }
 
   async _renderHTML() {
-    const root = document.createElement('div');
-    root.className = 'arpg-inventory arpg-inventory__root';
-    root.classList.add(this._themeClass());
-    root.dataset.arpgMenuRoot = this.contextMenuId;
-
     if (!this.actor) {
-      root.textContent = 'No actor selected.';
-      return root;
-    }
-
-    if (!this.editable) {
-      const notice = document.createElement('div');
-      notice.className = 'arpginv-readonly';
-      notice.textContent = 'Solo lectura: no tienes permiso para editar este inventario.';
-      root.appendChild(notice);
+      const empty = document.createElement('div');
+      empty.className = `arpg-inventory arpg-inventory__root ${this._themeClass()}`;
+      empty.textContent = 'No actor selected.';
+      return empty;
     }
 
     const inv = getActorInventory(this.actor);
@@ -1164,45 +1164,63 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!zoneDefs.some((def) => def.id === this.activeZone && def.available)) this.activeZone = 'main';
     const zone = getInventoryZone(inv, this.activeZone) ?? inv;
 
-    // Weight bar (all carried items, strength/manual capacity).
     const weight = actorWeight(this.actor);
     const capacity = inv.capacity;
-    const weightBar = document.createElement('div');
-    weightBar.className = 'arpginv-weight';
-    const fill = document.createElement('div');
-    fill.className = 'arpginv-weight__fill';
-    const pct = capacity.maxWeight > 0 ? Math.min(100, (weight / capacity.maxWeight) * 100) : 0;
-    fill.style.width = `${pct}%`;
-    if (pct >= 100) fill.classList.add('arpginv-weight__fill--over');
-    else if (pct >= 75) fill.classList.add('arpginv-weight__fill--warn');
-    const label = document.createElement('span');
-    label.className = 'arpginv-weight__label';
-    label.textContent = `${weight.toFixed(1)} / ${capacity.maxWeight}`;
-    weightBar.append(fill, label);
-    if (weight > capacity.maxWeight) root.classList.add('arpginv-overweight');
-
-    // Side-by-side layout: equipment (left) + inventory (right).
-    const layout = document.createElement('div');
-    layout.className = 'arpginv-layout';
-    const inventoryPane = document.createElement('div');
-    inventoryPane.className = 'arpginv-inventory-pane';
-    // Fixed width for every actor: rows may grow, the panel never does.
-    // Container zones are capped to the same column count by the model.
     const paneWidth = MAIN_GRID_COLS * CELL_SIZE + (MAIN_GRID_COLS - 1) * 2 + 12;
-    inventoryPane.style.width = `${paneWidth}px`;
-    const weaponBar = document.createElement('div');
-    weaponBar.className = 'arpginv-weapon-bar';
-    // One shared info panel sits between mainhand and offhand. Clicking either
-    // slot (or ammo) switches which item it describes.
-    const weaponInfo = document.createElement('div');
-    weaponInfo.className = 'arpginv-weapon-info';
-    const weaponInfoWrap = document.createElement('div');
-    weaponInfoWrap.className = 'arpginv-weapon-info-wrap';
     const weaponSets = normalizeWeaponSets(inv.weaponSets);
-    const setBar = document.createElement('div');
-    setBar.className = 'arpginv-weapon-sets';
-    setBar.setAttribute('role', 'group');
-    setBar.setAttribute('aria-label', this._localize('ARPGINV.App.WeaponSets', 'Weapon sets'));
+    const pct = capacity.maxWeight > 0 ? Math.min(100, (weight / capacity.maxWeight) * 100) : 0;
+
+    const context: any = {
+      themeClass: this._themeClass(),
+      menuId: this.contextMenuId,
+      editable: this.editable,
+      art: this.actor.img || this.actor.prototypeToken?.texture?.src || 'icons/svg/mystery-man.svg',
+      paneWidth,
+      weaponSetsLabel: this._localize('ARPGINV.App.WeaponSets', 'Weapon sets'),
+      weaponSets: WEAPON_SET_IDS.map((id) => {
+        const hands = weaponSets.active === id ? captureWeaponSet(inv.equipment) : weaponSets.sets[id];
+        return { id, active: weaponSets.active === id, title: this._weaponSetTitle(id, hands) };
+      }),
+      pct,
+      weightLabel: `${weight.toFixed(1)} / ${capacity.maxWeight}`,
+      overweight: weight > capacity.maxWeight,
+      cols: zone.capacity.cols,
+      rows: zone.capacity.rows
+    };
+
+    let root: HTMLElement;
+    try {
+      const render = (foundry as any)?.applications?.handlebars?.renderTemplate
+        ?? (globalThis as any).renderTemplate;
+      const html = await render('modules/arpg-inventory/templates/inventory.hbs', context);
+      const wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      root = (wrap.firstElementChild as HTMLElement) ?? document.createElement('div');
+    } catch (e) {
+      warn('Handlebars render failed, using fallback shell', e);
+      root = document.createElement('div');
+      root.className = `arpg-inventory arpg-inventory__root ${this._themeClass()}`;
+      root.dataset.arpgMenuRoot = this.contextMenuId;
+      root.innerHTML = `<div class="arpginv-layout"><div class="arpginv-equipment"><img class="arpginv-equipment__portrait" src="${context.art}" alt=""/><div class="arpginv-equipment__frame"></div></div><div class="arpginv-inventory-pane" style="width:${paneWidth}px"><div class="arpginv-weapon-bar"><div class="arpginv-weapon-info-wrap"><div class="arpginv-weapon-sets"></div><div class="arpginv-weapon-info"></div></div><div class="arpginv-weapon-pair"></div></div><div class="arpginv-weight"><div class="arpginv-weight__fill"></div><span class="arpginv-weight__label"></span></div><div class="arpginv-tabs"></div><div class="arpginv-ux"></div><div class="arpginv-zone-info"></div><div class="arpginv-grid"></div></div></div>`;
+    }
+    root.classList.add(this._themeClass());
+    root.dataset.arpgMenuRoot = this.contextMenuId;
+    if (context.overweight) root.classList.add('arpginv-overweight');
+
+    const weightBar = root.querySelector('.arpginv-weight') as HTMLElement;
+    const fill = root.querySelector('.arpginv-weight__fill') as HTMLElement;
+    if (fill) { fill.style.width = `${pct}%`; fill.classList.toggle('arpginv-weight__fill--over', pct >= 100); fill.classList.toggle('arpginv-weight__fill--warn', pct >= 75 && pct < 100); }
+    const weightLabel = root.querySelector('.arpginv-weight__label') as HTMLElement;
+    if (weightLabel) weightLabel.textContent = context.weightLabel;
+
+    const layout = root.querySelector('.arpginv-layout') as HTMLElement;
+    const inventoryPane = root.querySelector('.arpginv-inventory-pane') as HTMLElement;
+    inventoryPane.style.width = `${paneWidth}px`;
+    const weaponBar = root.querySelector('.arpginv-weapon-bar') as HTMLElement;
+    const weaponInfo = root.querySelector('.arpginv-weapon-info') as HTMLElement;
+    const weaponInfoWrap = root.querySelector('.arpginv-weapon-info-wrap') as HTMLElement;
+    const setBar = root.querySelector('.arpginv-weapon-sets') as HTMLElement;
+    setBar.replaceChildren();
     for (const setId of WEAPON_SET_IDS) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1210,35 +1228,18 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       btn.dataset.set = setId;
       btn.textContent = setId;
       btn.setAttribute('aria-pressed', String(weaponSets.active === setId));
-      const hands = weaponSets.active === setId
-        ? captureWeaponSet(inv.equipment)
-        : weaponSets.sets[setId];
+      const hands = weaponSets.active === setId ? captureWeaponSet(inv.equipment) : weaponSets.sets[setId];
       btn.title = this._weaponSetTitle(setId, hands);
-      btn.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        await this._selectWeaponSet(setId);
-      });
+      btn.addEventListener('click', async (ev) => { ev.preventDefault(); ev.stopPropagation(); await this._selectWeaponSet(setId); });
       setBar.appendChild(btn);
     }
-    weaponInfoWrap.append(setBar, weaponInfo);
-    const weaponPair = document.createElement('div');
-    weaponPair.className = 'arpginv-weapon-pair';
+    const weaponPair = root.querySelector('.arpginv-weapon-pair') as HTMLElement;
 
-    // Equipment silhouette: real actor-art image + 11 positioned slots.
-    // Weapon slots live in the separate bar above the inventory grid.
-    const equipment = document.createElement('div');
-    equipment.className = 'arpginv-equipment';
-    const art = this.actor.img
-      || this.actor.prototypeToken?.texture?.src
-      || 'icons/svg/mystery-man.svg';
-    const portrait = document.createElement('img');
-    portrait.className = 'arpginv-equipment__portrait';
-    portrait.src = art;
-    portrait.alt = '';
-    equipment.appendChild(portrait);
-    const frame = document.createElement('div');
-    frame.className = 'arpginv-equipment__frame';
+    const equipment = root.querySelector('.arpginv-equipment') as HTMLElement;
+    const portrait = root.querySelector('.arpginv-equipment__portrait') as HTMLImageElement;
+    if (portrait) portrait.src = context.art;
+    const frame = root.querySelector('.arpginv-equipment__frame') as HTMLElement;
+    frame.replaceChildren();
 
     for (const slot of EQUIPMENT_SLOTS) {
       const slotEl = document.createElement('div');
@@ -1658,20 +1659,20 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       this._endDrag();
       return false;
     }
+    const updates = new Map<string, any>();
     if (consumed) {
-      await this._persistStack(targetId, placements);
-      await this._syncItemPlacement(this.actor.items.get(targetId), zoneId);
-      await this.actor.deleteEmbeddedDocuments('Item', [draggedId]);
+      this._persistStack(targetId, placements, updates);
+      this._syncItemPlacement(this.actor.items.get(targetId), zoneId, updates);
+      await flushItemUpdates(this.actor, updates);
+      await deleteItems(this.actor, [draggedId]);
       playInventorySound('stack');
     } else {
       if (partial) {
-        // Both documents survive: the target absorbed what it could and the
-        // dragged one keeps the remainder in its new cell.
-        await this._persistStack(targetId, placements);
-        await this._persistStack(draggedId, placements);
+        this._persistStack(targetId, placements, updates);
+        this._persistStack(draggedId, placements, updates);
       }
-      // The same Item document now lives in the target zone in Foundry too.
-      await this._syncItemPlacement(item, zoneId);
+      this._syncItemPlacement(item, zoneId, updates);
+      await flushItemUpdates(this.actor, updates);
       playInventorySound(partial ? 'stack' : 'place');
     }
     this._endDrag();
@@ -1724,11 +1725,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
 
     if (!(await this._saveInventory(inv))) return false;
-    await this._syncItemEquipped(dragged, true);
+    const updates = new Map<string, any>();
+    this._syncItemEquipped(dragged, true, updates);
     for (const id of displaced) {
       const stillEquipped = Object.values(inv.equipment ?? {}).some((v) => String(v) === String(id));
-      await this._syncItemEquipped(this.actor?.items?.get?.(id), stillEquipped);
+      this._syncItemEquipped(this.actor?.items?.get?.(id), stillEquipped, updates);
     }
+    await flushItemUpdates(this.actor, updates);
     this.weaponInfoSlot = slotId === 'ammo' ? 'mainhand' : slotId;
     playInventorySound('equip');
     this._endDrag();
@@ -1766,7 +1769,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (zoneId === 'main') inv.placements = placed.placements;
     else zone.placements = placed.placements;
     if (!(await this._saveInventory(inv))) return false;
-    await this._syncItemPlacement(item, zoneId);
+    const updates = new Map<string, any>();
+    this._syncItemPlacement(item, zoneId, updates);
+    await flushItemUpdates(this.actor, updates);
     playInventorySound('place');
     this._endDrag();
     this.render(true);

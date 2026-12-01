@@ -264,24 +264,29 @@ describe('item dimensions', () => {
   });
 
   it('saves size, stackable flag and stack limit together', async () => {
-    const setFlag = vi.fn();
+    const update = vi.fn(async () => ({}));
     const item = {
       type: 'weapon',
       parent: { isOwner: true },
       system: { quantity: 2 },
       getFlag: () => null,
-      setFlag
+      update
     };
     (globalThis as any).game = { user: { isGM: false, id: 'u1' } };
     expect(await setItemProperties(item, { grid: { w: 2, h: 4 }, stackable: true, stackMax: 6 })).toBe(true);
-    expect(setFlag).toHaveBeenCalledWith('arpg-inventory', 'grid', { w: 2, h: 4, rotatable: true });
-    expect(setFlag).toHaveBeenCalledWith('arpg-inventory', 'stackable', true);
-    expect(setFlag).toHaveBeenCalledWith('arpg-inventory', 'stack', { current: 2, max: 6 });
+    expect(update).toHaveBeenCalledWith({
+      'flags.arpg-inventory.grid': { w: 2, h: 4, rotatable: true },
+      'flags.arpg-inventory.stackable': true,
+      'flags.arpg-inventory.stack': { current: 2, max: 6 }
+    });
 
-    setFlag.mockClear();
+    update.mockClear();
     expect(await setItemProperties(item, { grid: { w: 1, h: 1 }, stackable: false, stackMax: 6 })).toBe(true);
-    expect(setFlag).toHaveBeenCalledWith('arpg-inventory', 'stackable', false);
-    expect(setFlag).toHaveBeenCalledWith('arpg-inventory', 'stack', { current: 2, max: 1 });
+    expect(update).toHaveBeenCalledWith({
+      'flags.arpg-inventory.grid': { w: 1, h: 1, rotatable: true },
+      'flags.arpg-inventory.stackable': false,
+      'flags.arpg-inventory.stack': { current: 2, max: 1 }
+    });
   });
 });
 
