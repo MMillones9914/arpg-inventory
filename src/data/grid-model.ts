@@ -3,10 +3,10 @@
 
 import { MAX_GRID_COLS, spacesFromWeight, squareGrid } from './container-capacity';
 
-export const INVENTORY_SCHEMA_VERSION = 3;
+export const INVENTORY_SCHEMA_VERSION = 4;
 
-/** Two weapon loadouts per actor, shown above the weapon description. */
-export const WEAPON_SET_IDS = ['I', 'II'] as const;
+/** Three weapon loadouts per actor, shown above the weapon description. */
+export const WEAPON_SET_IDS = ['I', 'II', 'III'] as const;
 export type WeaponSetId = (typeof WEAPON_SET_IDS)[number];
 
 /** Every grid keeps the same width; only the number of rows changes. */
@@ -245,17 +245,14 @@ function normalizeWeaponSet(raw: any) {
   return { mainhand: hand(source.mainhand), offhand: hand(source.offhand) };
 }
 
-/** Normalize the saved I/II loadouts; the active set defaults to I. */
+/** Normalize the saved I/II/III loadouts; the active set defaults to I. */
 export function normalizeWeaponSets(raw: any = {}) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const saved = source.sets && typeof source.sets === 'object' ? source.sets : {};
-  return {
-    active: (source.active === 'II' ? 'II' : 'I') as WeaponSetId,
-    sets: {
-      I: normalizeWeaponSet(saved.I),
-      II: normalizeWeaponSet(saved.II)
-    } as Record<WeaponSetId, { mainhand: string | null; offhand: string | null }>
-  };
+  const active = WEAPON_SET_IDS.includes(source.active) ? source.active : 'I';
+  const sets = {} as Record<WeaponSetId, { mainhand: string | null; offhand: string | null }>;
+  for (const setId of WEAPON_SET_IDS) sets[setId] = normalizeWeaponSet(saved[setId]);
+  return { active: active as WeaponSetId, sets };
 }
 
 /** Snapshot the current hands into a loadout; a two-handed weapon is stored once. */
@@ -317,7 +314,7 @@ export function migrateInventory(raw: any, settings: any = {}) {
   data.capacity = normalizeCapacity(data.capacity, settings, MAIN_GRID_COLS);
   if (!data.placements || typeof data.placements !== 'object') data.placements = {};
   data.equipment = normalizeEquipment(data.equipment);
-  // v2 -> v3: two weapon loadouts. Existing hands become set I so upgrading
+  // v2 -> v3/v4: weapon loadouts. Existing hands become set I so upgrading
   // players keep their current weapons when they first switch sets.
   const hadWeaponSets = data.weaponSets && typeof data.weaponSets === 'object';
   data.weaponSets = normalizeWeaponSets(data.weaponSets);
@@ -372,8 +369,17 @@ export function getInventoryZone(inv: any, zoneId: string) {
 
 export function findItemLocation(inv: any, itemId: string) {
   if (!inv || !itemId) return null;
+  const sets = inv.weaponSets?.sets ?? {};
+  for (const setId of WEAPON_SET_IDS) {
+    const set = sets[setId] ?? {};
+    for (const slot of ['mainhand', 'offhand'] as const) {
+      if (String(set[slot] ?? '') === String(itemId)) {
+        return { kind: 'weaponSet', set: setId, slot };
+      }
+    }
+  }
   for (const slot of EQUIPMENT_SLOTS) {
-    if (inv.equipment?.[slot.id] === itemId) return { kind: 'equipment', slot: slot.id };
+    if (String(inv.equipment?.[slot.id] ?? '') === String(itemId)) return { kind: 'equipment', slot: slot.id };
   }
   if (inv.placements?.[itemId]) return { kind: 'main', zoneId: 'main' };
   for (const container of inv.containers ?? []) {
@@ -384,12 +390,23 @@ export function findItemLocation(inv: any, itemId: string) {
   return null;
 }
 
-/** Remove an item from every zone (in-memory; callers persist explicitly). */
+/** Remove an item from every zone/loadout (in-memory; callers persist explicitly). */
 export function removeItemFromInventory(inv: any, itemId: string) {
   if (!inv || !itemId) return false;
   let removed = false;
+  const sets = inv.weaponSets?.sets ?? {};
+  for (const setId of WEAPON_SET_IDS) {
+    const set = sets[setId];
+    if (!set) continue;
+    for (const slot of ['mainhand', 'offhand'] as const) {
+      if (String(set[slot] ?? '') === String(itemId)) {
+        set[slot] = null;
+        removed = true;
+      }
+    }
+  }
   for (const slot of EQUIPMENT_SLOTS) {
-    if (inv.equipment?.[slot.id] === itemId) {
+    if (String(inv.equipment?.[slot.id] ?? '') === String(itemId)) {
       inv.equipment[slot.id] = null;
       removed = true;
     }

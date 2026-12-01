@@ -10,6 +10,7 @@ import {
   normalizeItemGrid,
   DEFAULT_CONTAINERS,
   EQUIPMENT_SLOTS,
+  WEAPON_SET_IDS,
   findItemLocation,
   getInventoryZone,
   removeItemFromInventory
@@ -92,6 +93,32 @@ function enforceFoundryPlacement(actor: any, inv: any, itemIds: string[]) {
     if (!isInventoryItem(item)) continue;
     const id = String(item.id);
     if (!known.has(id)) continue;
+
+    // Weapons stored in any loadout have a dedicated home: active set mirrors
+    // equipment slots only when dnd5e marks them equipped; inactive sets keep
+    // the item reserved (unequipped, no grid).
+    const setLocation = (() => {
+      const sets = inv.weaponSets?.sets ?? {};
+      for (const setId of WEAPON_SET_IDS) {
+        const set = sets[setId];
+        for (const slot of ['mainhand', 'offhand'] as const) {
+          if (String(set?.[slot] ?? '') === String(id)) return { setId, slot };
+        }
+      }
+      return null;
+    })();
+    if (setLocation) {
+      const active = inv.weaponSets?.active;
+      removeItemFromInventory(inv, id);
+      inv.weaponSets.sets[setLocation.setId][setLocation.slot] = id;
+      if (setLocation.setId === active && item?.system?.equipped === true) {
+        const slots = usesTwoHands(item)
+          ? ['mainhand', 'offhand']
+          : [setLocation.slot];
+        for (const slot of slots) inv.equipment[slot] = id;
+      }
+      continue;
+    }
 
     if (item?.system?.equipped === true) {
       // A slot chosen in our UI wins; otherwise infer one from the dnd5e item.

@@ -306,57 +306,52 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   }
 
   /**
-   * Equip the weapons stored in one loadout and return the previous set's
-   * weapons to the bag. Armour and accessories are left untouched.
+   * Switch the active weapon set. Hands from the previous set stay stored in
+   * that set (unequipped), and the target set's saved weapons become equipped.
    */
   async _selectWeaponSet(setId: string) {
-    const targetId: WeaponSetId | null = setId === 'I' ? 'I' : (setId === 'II' ? 'II' : null);
+    const targetId: WeaponSetId | null = WEAPON_SET_IDS.includes(setId as WeaponSetId)
+      ? (setId as WeaponSetId)
+      : null;
     if (!this.editable || !targetId) return false;
     const inv = getActorInventory(this.actor);
     if (!inv) return false;
     const sets = this._rememberWeaponSet(inv);
     if (!sets || sets.active === targetId) return false;
+    const previous = sets.active;
     const target = { ...sets.sets[targetId] };
-    // A two-handed weapon is stored once (mainhand); never mirror it as offhand.
     if (target.offhand && target.offhand === target.mainhand) target.offhand = null;
     sets.active = targetId;
-    return withInventoryBatch(() => this._applyWeaponSet(inv, target));
+    return withInventoryBatch(() => this._applyWeaponSet(inv, previous, target));
   }
 
-  /** Apply a loadout in one inventory write, then sync Foundry's equipped flags. */
-  async _applyWeaponSet(inv: any, target: any) {
+  /** Apply a loadout switch: unequip previous set, equip target set. */
+  async _applyWeaponSet(inv: any, previousSet: WeaponSetId, target: any) {
     const desired = new Set<string>();
     for (const id of [target.mainhand, target.offhand]) {
       if (id) desired.add(String(id));
     }
 
-    // Return currently held weapons that are not part of the new loadout.
     const previous = new Set<string>();
     for (const slot of ['mainhand', 'offhand'] as const) {
       const id = inv.equipment?.[slot];
       if (id && !desired.has(String(id))) previous.add(String(id));
     }
-    const returned: any[] = [];
+    // Previous set weapons stay stored in their set; just clear equipment slots.
+    for (const slot of ['mainhand', 'offhand'] as const) inv.equipment[slot] = null;
     for (const id of previous) {
-      const item = this.actor?.items?.get?.(id);
-      removeItemFromInventory(inv, id);
-      if (!item) continue;
-      if (!this._placeInMainBag(inv, item)) {
-        ui.notifications?.warn('No free space to swap weapon sets');
-        playInventorySound('invalid');
-        return false;
-      }
-      returned.push(item);
+      inv.placements[id] = null; // keep out of grid; stored in weapon set
     }
 
-    // Equip the target weapons in their saved hand.
+    // Equip target weapons in their saved hands.
     for (const slot of ['mainhand', 'offhand'] as const) {
       const id = target[slot] ? String(target[slot]) : null;
       if (!id) continue;
       const item = this.actor?.items?.get?.(id);
       if (!item) continue;
-      if (String(inv.equipment?.[slot] ?? '') === id) continue;
       removeItemFromInventory(inv, id);
+      // Restore target set entry (removeItemFromInventory clears all set refs).
+      inv.weaponSets.sets[inv.weaponSets.active][slot] = id;
       this._assignEquipmentSlots(inv, id, this._equipSlotsFor(item, slot));
     }
 
@@ -373,9 +368,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     for (const id of equipped) {
       await this._syncItemEquipped(this.actor?.items?.get?.(id), true);
-    }
-    for (const item of returned) {
-      if (!equipped.has(String(item.id))) await this._syncItemPlacement(item, 'main');
     }
 
     this.weaponInfoSlot = 'mainhand';
@@ -1693,13 +1685,49 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const dragged = this.actor?.items?.get?.(draggedId);
     if (!draggedId || !dragged || !isInventoryItem(dragged)) return false;
     const inv = getActorInventory(this.actor);
+    inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
+    const activeSet = inv.weaponSets.active;
+    // Preserve inactive-set references for displaced items; active set is updated explicitly.
+    const inactiveRefs = new Map<string, Array<{ set: WeaponSetId; slot: 'mainhand' | 'offhand' }>>();
+    for (const setId of WEAPON_SET_IDS) {
+      if (setId === activeSet) continue;
+      const set = inv.weaponSets.sets[setId];
+      for (const slot of ['mainhand', 'offhand'] as const) {
+        const id = set?.[slot];
+        if (!id) continue;
+        const list = inactiveRefs.get(String(id)) ?? [];
+        list.push({ set: setId, slot });
+        inactiveRefs.set(String(id), list);
+      }
+    }
+
     removeItemFromInventory(inv, draggedId);
     const slots = this._equipSlotsFor(dragged, slotId);
     const displaced = this._assignEquipmentSlots(inv, draggedId, slots);
+    const isWeaponHand = slots.includes('mainhand') || slots.includes('offhand');
+    if (isWeaponHand) {
+      for (const slot of slots) inv.weaponSets.sets[activeSet][slot as 'mainhand' | 'offhand'] = draggedId;
+    }
+    // Restore displaced items to inactive sets where they were stored.
+    for (const id of displaced) {
+      const refs = inactiveRefs.get(String(id)) ?? [];
+      for (const ref of refs) inv.weaponSets.sets[ref.set][ref.slot] = id;
+    }
+    // Displaced items no longer in any active equipment/set slot go to main bag.
+    for (const id of displaced) {
+      const inSet = WEAPON_SET_IDS.some((s) => {
+        const set = inv.weaponSets.sets[s];
+        return String(set.mainhand) === id || String(set.offhand) === id;
+      });
+      const inEquip = Object.values(inv.equipment ?? {}).some((v) => String(v) === id);
+      if (!inSet && !inEquip) inv.placements[id] ??= null; // auto-place will handle
+    }
+
     if (!(await this._saveInventory(inv))) return false;
     await this._syncItemEquipped(dragged, true);
     for (const id of displaced) {
-      await this._syncItemEquipped(this.actor?.items?.get?.(id), false);
+      const stillEquipped = Object.values(inv.equipment ?? {}).some((v) => String(v) === String(id));
+      await this._syncItemEquipped(this.actor?.items?.get?.(id), stillEquipped);
     }
     this.weaponInfoSlot = slotId === 'ammo' ? 'mainhand' : slotId;
     playInventorySound('equip');

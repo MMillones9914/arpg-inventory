@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.8.25] - 2026-12-01
+
+### Changed
+- Weapon sets expanded from 2 to 3 (`I`, `II`, `III`); the set buttons now stretch to fill the full width above the weapon description.
+- Weapon set storage changed: placing a weapon into a hand stores it in the active set. Switching sets no longer returns the previous set's weapons to the main inventory; they stay saved in their set (unequipped) until that set is selected again or the item is moved elsewhere.
+- Items saved in inactive weapon sets are treated as reserved homes (not in grid, not equipped). Inventory schema moved to v4.
+
 ## [0.8.24] - 2026-11-30
 
 ### Added
