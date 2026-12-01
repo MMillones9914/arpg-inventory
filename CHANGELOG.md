@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.6] - 2026-12-01
+
+### Added
+- Support dropping external Foundry Item data directly onto the ARPG inventory grid. If the item already exists on the actor, it is placed; if it comes from outside (compendium/directory/another actor), a copy is created on the actor and placed in the dropped cell.
+
 ## [0.10.5] - 2026-12-01
 
 ### Fixed

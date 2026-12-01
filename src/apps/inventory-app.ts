@@ -1519,7 +1519,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       ev.stopPropagation();
       const cell = this._cellFromPoint(grid, ev.clientX, ev.clientY);
       if (!cell) return;
-      await this._placeDraggedInZone(this.activeZone, cell.x, cell.y);
+      if (this.dragItemId) {
+        await this._placeDraggedInZone(this.activeZone, cell.x, cell.y);
+        return;
+      }
+      await this._dropExternalItem(ev, this.activeZone, cell.x, cell.y);
     });
 
     if (!this._dragKeyHandler) {
@@ -1595,6 +1599,68 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const grid = this.element?.querySelector('.arpginv-grid') as HTMLElement | null;
     if (grid) this._clearDropHighlight(grid);
     this.element?.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
+  }
+
+  async _dropExternalItem(ev: DragEvent, zoneId: string, x: number, y: number) {
+    if (!this.editable) return false;
+    const data = this._readDropData(ev);
+    const item = await this._resolveDroppedItem(data);
+    if (!item) return false;
+
+    const owned = this.actor?.items?.get?.(String(item.id));
+    if (owned && isInventoryItem(owned)) {
+      this.dragItemId = String(owned.id);
+      this.dragSource = findItemLocation(getActorInventory(this.actor), String(owned.id));
+      this.dragRotated = false;
+      this.dragSplit = null;
+      return this._placeDraggedInZone(zoneId, x, y);
+    }
+
+    const obj = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+    delete obj._id; delete obj.id;
+    if (!isInventoryItem({ ...obj, type: obj.type })) {
+      ui.notifications?.warn('Ese tipo de item no se puede colocar en el inventario ARPG.');
+      return false;
+    }
+
+    const created: any[] = await this.actor.createEmbeddedDocuments('Item', [obj]);
+    const newItem = created?.[0];
+    if (!newItem) return false;
+
+    this.dragItemId = String(newItem.id);
+    this.dragSource = null;
+    this.dragRotated = false;
+    this.dragSplit = null;
+    return this._placeDraggedInZone(zoneId, x, y);
+  }
+
+  _readDropData(ev: DragEvent): any {
+    try {
+      const raw = ev.dataTransfer?.getData('text/plain');
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_e) {
+      try {
+        const raw = ev.dataTransfer?.getData('text/plain');
+        return raw ? { type: 'plain', value: raw } : null;
+      } catch (_e2) {
+        return null;
+      }
+    }
+  }
+
+  async _resolveDroppedItem(data: any): Promise<any | null> {
+    if (!data) return null;
+    const uuid = data.uuid ?? data.data?.uuid;
+    if (uuid && typeof uuid === 'string') {
+      try {
+        const doc = await (globalThis as any).fromUuid?.(uuid);
+        if (doc?.documentName === 'Item') return doc;
+      } catch (_e) {}
+    }
+    const id = data.id ?? data._id ?? data.data?._id;
+    if (id && this.actor?.items?.get?.(String(id))) return this.actor.items.get(String(id));
+    return null;
   }
 
   async _placeDraggedInZone(zoneId: string, x: number, y: number) {
