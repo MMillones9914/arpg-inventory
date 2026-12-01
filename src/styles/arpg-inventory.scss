@@ -1,20 +1,84 @@
-/* ARPG Inventory styles - SCSS source (0.9). Compiled to styles/arpg-inventory.css. */
-/* Error: expected "{".
- *    ,
- * 85 |   overflow-x: hidden;
- *    |                     ^
- *    '
- *   src/styles/arpg-inventory.scss 85:21  root stylesheet */
+.arpg-inventory,
+.arpg-properties__root {
+  --arpginv-space: 5px;
+  --arpginv-text: var(--color-text, #191813);
+  --arpginv-surface: rgba(255, 255, 255, 0.95);
+  --arpginv-cell-bg: rgba(255, 255, 255, 0.12);
+  --arpginv-cell-border: rgba(0, 0, 0, 0.25);
+  --arpginv-grid-bg: rgba(0, 0, 0, 0.12);
+  --arpginv-grid-border: rgba(0, 0, 0, 0.25);
+  --arpginv-info-bg: rgba(0, 0, 0, 0.03);
+  --arpginv-info-border: rgba(0, 0, 0, 0.28);
+  --arpginv-info-text: #191813;
+  --arpginv-info-muted: rgba(25, 24, 19, 0.75);
+  --arpginv-info-value: #4a4640;
+  --arpginv-info-accent: #7a5a00;
+  --arpginv-info-accent-bg: rgba(212, 175, 55, 0.25);
+  --arpginv-info-accent-border: #a67c00;
+  --arpginv-focus: #d4af37;
+  --arpginv-control-bg: rgba(255, 255, 255, 0.5);
+  color: var(--arpginv-text);
+  font-family: var(--font-primary, sans-serif);
+}
 
-body::before {
-  font-family: "Source Code Pro", "SF Mono", Monaco, Inconsolata, "Fira Mono",
-      "Droid Sans Mono", monospace, monospace;
-  white-space: pre;
-  display: block;
-  padding: 1em;
-  margin-bottom: 1em;
-  border-bottom: 2px solid black;
-  content: 'Error: expected "{".\a    \2577 \a 85 \2502    overflow-x: hidden;\a    \2502                      ^\a    \2575 \a   src/styles/arpg-inventory.scss 85:21  root stylesheet';
+.arpg-inventory.arpginv-theme--dark,
+.arpg-properties__root.arpginv-theme--dark {
+  --arpginv-text: #ffffff;
+  --arpginv-surface: #1b1b20;
+  --arpginv-cell-bg: rgba(255, 255, 255, 0.06);
+  --arpginv-cell-border: rgba(255, 255, 255, 0.18);
+  --arpginv-grid-bg: rgba(0, 0, 0, 0.35);
+  --arpginv-grid-border: rgba(255, 255, 255, 0.2);
+  --arpginv-info-bg: rgba(0, 0, 0, 0.25);
+  --arpginv-info-border: rgba(255, 255, 255, 0.25);
+  --arpginv-info-text: #ffffff;
+  --arpginv-info-muted: rgba(255, 255, 255, 0.9);
+  --arpginv-info-value: #ffffff;
+  --arpginv-info-accent: #ffe082;
+  --arpginv-info-accent-bg: rgba(255, 213, 79, 0.22);
+  --arpginv-info-accent-border: #ffd54f;
+  --arpginv-focus: #ffd54f;
+  --arpginv-control-bg: rgba(255, 255, 255, 0.1);
+}
+
+.arpg-inventory.arpginv-theme--high-contrast,
+.arpg-properties__root.arpginv-theme--high-contrast {
+  --arpginv-text: #ffffff;
+  --arpginv-surface: #000000;
+  --arpginv-cell-bg: #111111;
+  --arpginv-cell-border: #ffffff;
+  --arpginv-grid-bg: #000000;
+  --arpginv-grid-border: #ffffff;
+  --arpginv-info-bg: #000000;
+  --arpginv-info-border: #ffffff;
+  --arpginv-info-text: #ffffff;
+  --arpginv-info-muted: #dddddd;
+  --arpginv-info-value: #ffffff;
+  --arpginv-info-accent: #ffff00;
+  --arpginv-info-accent-bg: #333300;
+  --arpginv-info-accent-border: #ffff00;
+  --arpginv-focus: #ffff00;
+  --arpginv-control-bg: #000000;
+}
+
+.window-app.arpg-inventory > .window-content,
+.arpg-inventory > .window-content {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.arpg-inventory__root {
+  padding: 7px var(--arpginv-space) var(--arpginv-space) 7px;
+  margin: 0;
+  background: var(--arpginv-surface);
+  box-sizing: border-box;
+  max-width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .arpginv-weight {
@@ -35,8 +99,13 @@ body::before {
   transition: width 0.2s ease;
 }
 
-.arpginv-weight__fill--warn { background: #ff9800; }
-.arpginv-weight__fill--over { background: #f44336; }
+.arpginv-weight__fill--warn {
+  background: #ff9800;
+}
+
+.arpginv-weight__fill--over {
+  background: #f44336;
+}
 
 .arpginv-weight__label {
   position: absolute;
@@ -47,5 +116,825 @@ body::before {
   font-size: 11px;
   font-weight: bold;
   color: #fff;
-  text-shadow: 0 1px 2px #000;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+}
+
+.arpginv-grid {
+  display: grid;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  gap: 2px;
+  background: var(--arpginv-grid-bg);
+  padding: var(--arpginv-space);
+  border-radius: 4px;
+  border: 1px solid var(--arpginv-grid-border);
+}
+
+.arpginv-cell {
+  width: 34px;
+  height: 34px;
+  background: var(--arpginv-cell-bg);
+  border: 1px solid var(--arpginv-cell-border);
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
+.arpginv-cell.drop-ok {
+  background: rgba(76, 175, 80, 0.6) !important;
+  border: 2px solid #4caf50 !important;
+  box-shadow: inset 0 0 6px rgba(76, 175, 80, 0.8);
+}
+
+.arpginv-cell.drop-bad {
+  background: rgba(244, 67, 54, 0.6) !important;
+  border: 2px solid #f44336 !important;
+  box-shadow: inset 0 0 6px rgba(244, 67, 54, 0.8);
+}
+
+.arpginv-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 3px;
+  border: 2px solid transparent;
+  background: rgba(120, 120, 120, 0.25);
+  font-size: 10px;
+  text-align: center;
+  overflow: hidden;
+  position: relative;
+  cursor: context-menu;
+}
+
+.arpginv-item__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.arpginv-item__name {
+  pointer-events: none;
+  word-break: break-word;
+  line-height: 1.1;
+  font-size: 9px;
+}
+
+.arpginv-item__stack {
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+  font-size: 9px;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+}
+
+.arpginv-slot .arpginv-item__stack {
+  left: 3px;
+  right: auto;
+}
+
+/* Rarity colors (dnd5e scale) */
+.arpginv-rarity--common { border-color: #9e9e9e; }
+.arpginv-rarity--uncommon { border-color: #4caf50; box-shadow: 0 0 4px #4caf50; }
+.arpginv-rarity--rare { border-color: #2196f3; box-shadow: 0 0 4px #2196f3; }
+.arpginv-rarity--very-rare { border-color: #9c27b0; box-shadow: 0 0 4px #9c27b0; }
+.arpginv-rarity--legendary { border-color: #ff9800; box-shadow: 0 0 4px #ff9800; }
+.arpginv-rarity--artifact { border-color: #f44336; box-shadow: 0 0 6px #f44336; }
+
+/* (grid outline removed; cell-level highlight used instead) */
+
+.arpginv-item.dragging {
+  opacity: 0.5;
+}
+
+/* M5 — side-by-side layout, equipment silhouette, zone tabs */
+.arpginv-layout {
+  display: flex;
+  gap: var(--arpginv-space);
+  align-items: flex-start;
+}
+
+.arpginv-inventory-pane {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.arpginv-equipment {
+  position: relative;
+  flex: 0 0 315px;
+  width: 315px;
+  height: 560px;
+  aspect-ratio: 9 / 16;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #1a1a1f;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.arpginv-equipment__portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  opacity: 0.62;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.arpginv-equipment::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(10, 10, 14, 0.12), rgba(10, 10, 14, 0.48));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.arpginv-equipment__frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.arpginv-equipment__frame::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.arpginv-weapon-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: var(--arpginv-space);
+}
+
+.arpginv-weapon-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arpginv-weapon-info-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.arpginv-weapon-info-wrap .arpginv-weapon-info {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.arpginv-weapon-sets {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.arpginv-weapon-set {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 18px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--arpginv-info-border);
+  border-radius: 4px;
+  background: var(--arpginv-info-bg);
+  color: var(--arpginv-info-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+
+.arpginv-weapon-set:hover {
+  border-color: #ffd54f;
+}
+
+.arpginv-weapon-set--active,
+.arpginv-weapon-set--active:hover {
+  border-color: #ffd54f;
+  background: #ffd54f;
+  color: #1b1b1f;
+}
+
+.arpginv-slot {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(60, 60, 70, 0.95), rgba(24, 24, 30, 0.95));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 4px rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.arpginv-weapon-bar .arpginv-slot {
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 150px;
+  background: transparent;
+  outline: 1px solid rgba(0, 0, 0, 0.35);
+  outline-offset: -1px;
+  cursor: pointer;
+}
+
+.arpginv-weapon-bar .arpginv-weapon-slot--active {
+  outline: 2px solid #ffd54f;
+  box-shadow: 0 0 6px rgba(255, 213, 79, 0.55);
+}
+
+.arpginv-weapon-bar .arpginv-slot--ammo {
+  width: 44px;
+  height: 44px;
+}
+
+/* Offhand copy of a two-handed weapon: same art, muted lead-grey. */
+.arpginv-weapon-bar .arpginv-slot--mirror-hand .arpginv-item__img {
+  filter: grayscale(1) brightness(0.55) contrast(0.85);
+  opacity: 0.75;
+}
+
+.arpginv-weapon-bar .arpginv-slot--hands-toggle .arpginv-slot__label {
+  right: 24px;
+}
+
+.arpginv-slot__hands-toggle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 213, 79, 0.85);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.arpginv-slot__hands-toggle img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.arpginv-weapon-bar .arpginv-item__img,
+.arpginv-weapon-bar .arpginv-slot__placeholder {
+  object-fit: cover;
+  padding: 0;
+}
+
+.arpginv-weapon-info {
+  flex: 1 1 0;
+  height: 150px;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--arpginv-info-border);
+  border-radius: 5px;
+  background: var(--arpginv-info-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 1px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 3px;
+  font-size: 9px;
+  line-height: 1.15;
+  text-align: left;
+  word-break: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: var(--arpginv-info-border) transparent;
+  color: var(--arpginv-info-text);
+  pointer-events: auto;
+}
+
+.arpginv-weapon-info::-webkit-scrollbar { width: 6px; }
+.arpginv-weapon-info::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--arpginv-info-border);
+}
+
+.arpginv-weapon-info__name {
+  flex: 0 0 auto;
+  max-width: 100%;
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--arpginv-info-border);
+  font-weight: bold;
+  text-align: center;
+}
+
+.arpginv-weapon-info__row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  flex: 0 0 auto;
+}
+
+.arpginv-weapon-info__key {
+  width: 100%;
+  font-size: 7px;
+  font-weight: bold;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--arpginv-info-text);
+}
+
+.arpginv-weapon-info__value {
+  width: 100%;
+  min-width: 0;
+  padding-left: 6px;
+  color: var(--arpginv-info-value);
+}
+
+.arpginv-weapon-info__mastery {
+  padding: 1px 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--arpginv-info-muted);
+}
+
+.arpginv-weapon-info__mastery--active {
+  border-color: var(--arpginv-info-accent-border);
+  background: var(--arpginv-info-accent-bg);
+  color: var(--arpginv-info-accent);
+  font-weight: bold;
+}
+
+.arpginv-weapon-info__damage .arpginv-weapon-info__value {
+  color: var(--arpginv-info-value);
+  font-weight: bold;
+}
+
+.arpginv-weapon-info__mastery:not(.arpginv-weapon-info__mastery--active) .arpginv-weapon-info__value {
+  color: var(--arpginv-info-muted);
+}
+
+.arpginv-weapon-info__mastery--active .arpginv-weapon-info__value {
+  color: var(--arpginv-info-accent);
+}
+
+.arpginv-weapon-info__list { color: var(--arpginv-info-value); }
+
+.arpginv-weapon-info__row--list {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.arpginv-weapon-info__row--list .arpginv-weapon-info__key {
+  width: 100%;
+  padding-bottom: 1px;
+}
+
+.arpginv-weapon-info__list {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding-left: 6px;
+  list-style: none;
+}
+
+.arpginv-weapon-info__list li {
+  cursor: help;
+}
+
+.arpginv-weapon-info__value[title],
+.arpginv-weapon-info__list li[title] { cursor: help; }
+
+.arpginv-attunement {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  z-index: 3;
+  padding: 1px 2px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: bold;
+  line-height: 1;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
+
+.arpginv-attunement--attuned { background: #4caf50; }
+.arpginv-attunement--required { background: #ff9800; }
+
+.arpginv-readonly {
+  font-size: 10px;
+  color: #b71c1c;
+  margin-bottom: var(--arpginv-space);
+}
+
+.arpginv-slot.has-item {
+  cursor: grab;
+  border-width: 2px;
+}
+
+.arpginv-slot:hover {
+  border-color: #d4af37;
+  box-shadow: inset 0 0 8px rgba(212, 175, 55, 0.35), 0 0 6px rgba(212, 175, 55, 0.4);
+}
+
+/* Uniform, greyed-out core icons shown only while a slot is empty. */
+.arpginv-slot:not(.has-item) .arpginv-slot__label {
+  opacity: 0.5;
+}
+
+.arpginv-slot__placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  box-sizing: border-box;
+  object-fit: contain;
+  filter: grayscale(1) brightness(1.05);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.arpginv-slot__label {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 1px 0;
+  font-size: 7px;
+  line-height: 1.1;
+  text-align: center;
+  color: #f5f5f5;
+  background: rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.arpginv-slot--left { left: 8px; }
+.arpginv-slot--right { right: 8px; }
+
+.arpginv-slot--head { top: 16px; }
+.arpginv-slot--neck { top: 100px; }
+.arpginv-slot--shoulders { top: 184px; }
+.arpginv-slot--body { top: 268px; }
+.arpginv-slot--back { top: 352px; }
+.arpginv-slot--hands { top: 436px; }
+
+.arpginv-slot--wrist { top: 100px; }
+.arpginv-slot--waist { top: 184px; }
+.arpginv-slot--feet { top: 268px; }
+.arpginv-slot--ring1 { top: 352px; }
+.arpginv-slot--ring2 { top: 436px; }
+
+.arpginv-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--arpginv-space);
+}
+
+.arpginv-tab {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.arpginv-tab__icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: grayscale(1) brightness(1.05);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.arpginv-tab--available .arpginv-tab__icon {
+  filter: none;
+  opacity: 0.9;
+}
+
+.arpginv-tab--inactive {
+  border-style: dashed;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.arpginv-tab--inactive .arpginv-tab__icon {
+  filter: grayscale(1) brightness(1.05);
+  opacity: 0.4;
+}
+
+.arpginv-tab.active {
+  border-color: #4caf50;
+  box-shadow: inset 0 -2px 0 #4caf50;
+}
+
+.arpginv-tab.dragging {
+  opacity: 0.45;
+}
+
+.arpginv-tab--drop-target {
+  outline: 2px solid #4caf50;
+  outline-offset: 2px;
+}
+
+.arpginv-zone-info {
+  font-size: 11px;
+  opacity: 0.85;
+  margin-bottom: var(--arpginv-space);
+}
+
+.arpg-inventory.arpginv-overweight .arpginv-weight__label::after {
+  content: '  Overweight';
+  color: #ffcdD2;
+}
+
+/* M7 — UX, accessibility & theming */
+.arpginv-ux {
+  position: relative;
+  margin-bottom: var(--arpginv-space);
+}
+
+.arpginv-filterbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.arpginv-filter-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 1px 6px;
+  font-size: 11px;
+  background: var(--arpginv-control-bg);
+}
+
+.arpginv-filter-toggle,
+.arpginv-help-toggle {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 1px 6px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.arpginv-help-toggle {
+  width: 22px;
+  padding: 0;
+  font-weight: bold;
+}
+
+.arpginv-filter-count {
+  flex: 0 0 auto;
+  font-size: 9px;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.arpginv-filterpanel {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.arpginv-filterpanel[hidden],
+.arpginv-help[hidden] {
+  display: none;
+}
+
+.arpginv-filter-select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 20px;
+  font-size: 9px;
+  background: var(--arpginv-control-bg);
+}
+
+.arpginv-help {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  z-index: 20;
+  width: 195px;
+  padding: 6px;
+  border: 1px solid var(--arpginv-focus);
+  border-radius: 4px;
+  background: var(--arpginv-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  font-size: 10px;
+}
+
+.arpginv-help__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1px 0;
+}
+
+.arpginv-help__row kbd {
+  font-family: monospace;
+  font-weight: bold;
+  color: var(--arpginv-focus);
+}
+
+.arpginv-tooltip {
+  position: fixed;
+  z-index: 9999;
+  display: none;
+  max-width: 240px;
+  padding: 5px 7px;
+  border: 1px solid var(--arpginv-focus, #d4af37);
+  border-radius: 4px;
+  background: rgba(20, 20, 24, 0.96);
+  color: #f5f5f5;
+  font-size: 10px;
+  line-height: 1.35;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.arpginv-tooltip.visible {
+  display: block;
+}
+
+.arpginv-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arpginv-tooltip__label {
+  opacity: 0.7;
+  text-transform: uppercase;
+  font-size: 8px;
+  letter-spacing: 0.4px;
+}
+
+.arpginv-tooltip__rarity--common { color: #d0d0d0; }
+.arpginv-tooltip__rarity--uncommon { color: #6fdd7a; }
+.arpginv-tooltip__rarity--rare { color: #64b5f6; }
+.arpginv-tooltip__rarity--very-rare { color: #ce93d8; }
+.arpginv-tooltip__rarity--legendary { color: #ffb74d; }
+.arpginv-tooltip__rarity--artifact { color: #ef6b63; }
+
+.arpginv-item.arpginv-filtered-out,
+.arpginv-slot.arpginv-filtered-out {
+  opacity: 0.18;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+.arpginv-item.arpginv-filtered-match,
+.arpginv-slot.arpginv-filtered-match {
+  outline: 2px solid var(--arpginv-focus);
+  outline-offset: -2px;
+}
+
+.arpginv-item:focus-visible,
+.arpginv-slot:focus-visible,
+.arpginv-filter-search:focus-visible,
+.arpginv-filter-select:focus-visible,
+.arpg-inventory button:focus-visible,
+.arpg-open-btn:focus-visible,
+.arpg-properties__root button:focus-visible,
+.arpg-properties__root input:focus-visible {
+  outline: 2px solid var(--arpginv-focus, #d4af37);
+  outline-offset: 1px;
+}
+
+.arpg-open-btn {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+/* Foundry 14+ header control entry: show the requested SVG at menu-icon size
+   inside the native 3-dots options menu, never as a loose/oversized element. */
+.arpg-properties-control > i,
+.arpg-properties-control .fa-gear {
+  display: none !important;
+}
+
+.arpg-properties-control::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  background: url('icons/svg/stone-path.svg') no-repeat center / contain;
+}
+
+.arpg-properties__root {
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  padding: 10px;
+  box-sizing: border-box;
+  font-family: var(--font-primary, sans-serif);
+  color: var(--arpginv-text);
+}
+
+.arpg-properties__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arpg-properties__label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: bold;
+}
+
+.arpg-properties__input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid var(--arpginv-info-border);
+  border-radius: 3px;
+  background: var(--arpginv-control-bg);
+  color: var(--arpginv-text);
+}
+
+.arpg-properties__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: bold;
+}
+
+.arpg-properties__input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.arpg-properties__hint {
+  font-size: 10px;
+  color: var(--arpginv-info-muted);
+}
+
+.arpg-properties__error {
+  min-height: 14px;
+  font-size: 11px;
+  color: #c62828;
+}
+
+.arpginv-theme--dark .arpg-properties__error,
+.arpginv-theme--high-contrast .arpg-properties__error {
+  color: #ff8a80;
+}
+
+.arpg-properties__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
 }

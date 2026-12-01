@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.1] - 2026-12-01
+
+### Fixed
+- Restored full `styles/arpg-inventory.css` / `src/styles/arpg-inventory.scss` after 0.9 build accidentally truncated them to a compile error, which broke Foundry UI layout and ARPG inventory rendering.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added
