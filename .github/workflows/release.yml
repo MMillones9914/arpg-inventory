@@ -31,7 +31,7 @@ jobs:
 
       - name: Package
         run: |
-          zip -r arpg-inventory.zip dist module.json styles templates lang README.md CHANGELOG.md
+          zip -r arpg-inventory.zip dist module.json styles templates lang background README.md CHANGELOG.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

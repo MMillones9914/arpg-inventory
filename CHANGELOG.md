@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.15] - 2026-12-02
+
+### Fixed
+- Included `background/` in release packaging so theme backgrounds (`white-background.jpg` / `dark-background.webp`) are actually shipped in the installed module zip.
+
 ## [0.10.14] - 2026-12-02
 
 ### Changed

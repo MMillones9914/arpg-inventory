@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.14 (fondos por tema, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._
+_Última actualización: 0.10.15 (fix empaquetado de fondos por tema, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._
