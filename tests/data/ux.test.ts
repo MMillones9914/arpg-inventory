@@ -87,9 +87,12 @@ describe('UX helpers (M7)', () => {
     expect(tooltipLines(null)).toEqual([]);
   });
 
-  it('documents the M7 shortcuts', () => {
+  it('documents inventory shortcuts', () => {
     expect(SHORTCUTS.map((s) => s.keys)).toContain('B');
-    expect(SHORTCUTS.map((s) => s.keys)).toContain('R');
-    expect(SHORTCUTS.length).toBeGreaterThanOrEqual(6);
+    expect(SHORTCUTS.map((s) => s.keys)).toContain('Clic der.');
+    expect(SHORTCUTS.map((s) => s.keys)).toContain('Ordenar');
+    expect(SHORTCUTS.some((s) => /rotar/i.test(s.action))).toBe(true);
+    expect(SHORTCUTS.some((s) => /shift/i.test(s.action))).toBe(true);
+    expect(SHORTCUTS.length).toBeGreaterThanOrEqual(8);
   });
 });

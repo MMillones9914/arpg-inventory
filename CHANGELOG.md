@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.14] - 2026-12-02
+
+### Changed
+- Inventory filters/search controls now use explicit theme-aware colors for better readability in light, dark, and high-contrast modes.
+- Inventory background now uses theme art from `background/`: `white-background.jpg` in light mode and `dark-background.webp` in dark mode (high contrast keeps a solid background for accessibility).
+- Shortcuts/help panel updated: removed unreliable `R` rotation shortcut and documents right-click rotation, sort, and Shift+Sort all zones.
+
 ## [0.10.13] - 2026-12-02
 
 ### Added

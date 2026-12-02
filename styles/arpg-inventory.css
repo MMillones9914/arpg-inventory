@@ -4,11 +4,13 @@
   --arpginv-space: 5px;
   --arpginv-text: var(--color-text, #191813);
   --arpginv-surface: rgba(255, 255, 255, 0.95);
-  --arpginv-cell-bg: rgba(255, 255, 255, 0.12);
+  --arpginv-surface-overlay: rgba(255, 255, 255, 0.72);
+  --arpginv-bg-image: url("../background/white-background.jpg");
+  --arpginv-cell-bg: rgba(255, 255, 255, 0.18);
   --arpginv-cell-border: rgba(0, 0, 0, 0.25);
-  --arpginv-grid-bg: rgba(0, 0, 0, 0.12);
+  --arpginv-grid-bg: rgba(255, 255, 255, 0.18);
   --arpginv-grid-border: rgba(0, 0, 0, 0.25);
-  --arpginv-info-bg: rgba(0, 0, 0, 0.03);
+  --arpginv-info-bg: rgba(255, 255, 255, 0.35);
   --arpginv-info-border: rgba(0, 0, 0, 0.28);
   --arpginv-info-text: #191813;
   --arpginv-info-muted: rgba(25, 24, 19, 0.75);
@@ -17,7 +19,10 @@
   --arpginv-info-accent-bg: rgba(212, 175, 55, 0.25);
   --arpginv-info-accent-border: #a67c00;
   --arpginv-focus: #d4af37;
-  --arpginv-control-bg: rgba(255, 255, 255, 0.5);
+  --arpginv-control-bg: rgba(255, 255, 255, 0.85);
+  --arpginv-control-text: #191813;
+  --arpginv-control-border: rgba(0, 0, 0, 0.35);
+  --arpginv-control-placeholder: rgba(25, 24, 19, 0.58);
   color: var(--arpginv-text);
   font-family: var(--font-primary, sans-serif);
 }
@@ -26,6 +31,8 @@
 .arpg-properties__root.arpginv-theme--dark {
   --arpginv-text: #ffffff;
   --arpginv-surface: #1b1b20;
+  --arpginv-surface-overlay: rgba(16, 16, 20, 0.62);
+  --arpginv-bg-image: url("../background/dark-background.webp");
   --arpginv-cell-bg: rgba(255, 255, 255, 0.06);
   --arpginv-cell-border: rgba(255, 255, 255, 0.18);
   --arpginv-grid-bg: rgba(0, 0, 0, 0.35);
@@ -40,12 +47,17 @@
   --arpginv-info-accent-border: #ffd54f;
   --arpginv-focus: #ffd54f;
   --arpginv-control-bg: rgba(255, 255, 255, 0.1);
+  --arpginv-control-text: #ffffff;
+  --arpginv-control-border: rgba(255, 255, 255, 0.28);
+  --arpginv-control-placeholder: rgba(255, 255, 255, 0.65);
 }
 
 .arpg-inventory.arpginv-theme--high-contrast,
 .arpg-properties__root.arpginv-theme--high-contrast {
   --arpginv-text: #ffffff;
   --arpginv-surface: #000000;
+  --arpginv-surface-overlay: rgba(0, 0, 0, 0);
+  --arpginv-bg-image: none;
   --arpginv-cell-bg: #111111;
   --arpginv-cell-border: #ffffff;
   --arpginv-grid-bg: #000000;
@@ -60,6 +72,9 @@
   --arpginv-info-accent-border: #ffff00;
   --arpginv-focus: #ffff00;
   --arpginv-control-bg: #000000;
+  --arpginv-control-text: #ffffff;
+  --arpginv-control-border: #ffffff;
+  --arpginv-control-placeholder: #dddddd;
 }
 
 .window-app.arpg-inventory > .window-content,
@@ -73,7 +88,10 @@
 .arpg-inventory__root {
   padding: 7px var(--arpginv-space) var(--arpginv-space) 7px;
   margin: 0;
-  background: var(--arpginv-surface);
+  background: linear-gradient(var(--arpginv-surface-overlay, rgba(255, 255, 255, 0)), var(--arpginv-surface-overlay, rgba(255, 255, 255, 0))), var(--arpginv-bg-image, none), var(--arpginv-surface);
+  background-size: cover, cover, auto;
+  background-position: center, center, center;
+  background-repeat: no-repeat, no-repeat, no-repeat;
   box-sizing: border-box;
   max-width: 100%;
   flex: 1 1 auto;
@@ -797,13 +815,27 @@
   box-sizing: border-box;
 }
 
+.arpginv-filter-search,
+.arpginv-filter-toggle,
+.arpginv-sort-toggle,
+.arpginv-help-toggle,
+.arpginv-filter-select {
+  color: var(--arpginv-control-text, var(--arpginv-text));
+  background: var(--arpginv-control-bg);
+  border: 1px solid var(--arpginv-control-border, var(--arpginv-info-border));
+}
+
+.arpginv-filter-search::placeholder {
+  color: var(--arpginv-control-placeholder, var(--arpginv-info-muted));
+  opacity: 1;
+}
+
 .arpginv-filter-search {
   flex: 1 1 auto;
   min-width: 0;
   height: 22px;
   padding: 1px 6px;
   font-size: 11px;
-  background: var(--arpginv-control-bg);
 }
 
 .arpginv-filter-toggle,
@@ -830,7 +862,8 @@
 .arpginv-filter-count {
   flex: 0 0 auto;
   font-size: 9px;
-  opacity: 0.85;
+  color: var(--arpginv-control-text, var(--arpginv-text));
+  opacity: 0.9;
   white-space: nowrap;
 }
 
@@ -848,9 +881,14 @@
 .arpginv-filter-select {
   flex: 1 1 0;
   min-width: 0;
-  height: 20px;
-  font-size: 9px;
-  background: var(--arpginv-control-bg);
+  height: 22px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.arpginv-filter-select option {
+  color: var(--arpginv-control-text, var(--arpginv-text));
+  background: var(--arpginv-surface);
 }
 
 .arpginv-help {
