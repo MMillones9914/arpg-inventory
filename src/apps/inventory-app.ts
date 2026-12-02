@@ -158,7 +158,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: 'arpg-inventory-inventory',
     classes: ['arpg-inventory'],
-    window: { title: 'ARPG Inventory', resizable: true },
+    window: { title: 'ARPG Inventory', resizable: false },
     position: { width: 710, height: 620 }
   };
 

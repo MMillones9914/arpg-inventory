@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.18] - 2026-12-02
+
+### Changed
+- Inventory window is no longer resizable.
+- Light theme background overlay reduced so white-background details are more visible.
+
 ## [0.10.17] - 2026-12-02
 
 ### Changed

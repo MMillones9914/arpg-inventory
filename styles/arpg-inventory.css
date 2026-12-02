@@ -5,7 +5,7 @@
   --arpginv-space: 5px;
   --arpginv-text: var(--color-text, #191813);
   --arpginv-surface: rgba(255, 255, 255, 0.95);
-  --arpginv-surface-overlay: rgba(255, 255, 255, 0.72);
+  --arpginv-surface-overlay: rgba(255, 255, 255, 0.28);
   --arpginv-bg-image: url("../background/white-background.jpg");
   --arpginv-cell-bg: rgba(255, 255, 255, 0.18);
   --arpginv-cell-border: rgba(0, 0, 0, 0.25);
