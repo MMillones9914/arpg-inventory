@@ -90,12 +90,18 @@ function zoneWeight(actor: any, zone: any) {
   return total;
 }
 
-function appendImage(parent: HTMLElement, item: any) {
+function appendImage(parent: HTMLElement, item: any, rotated = false, rotateScale = 1) {
   if (!item?.img) return;
   const img = document.createElement('img');
   img.className = 'arpginv-item__img';
   img.src = item.img;
   img.alt = item.name;
+  if (rotated) {
+    img.classList.add('arpginv-item__img--rotated');
+    // The frame swaps dimensions; scale the 90° image so it still covers the
+    // new rectangular cell without leaving empty corners.
+    img.style.setProperty('--arpginv-rotate-scale', String(Math.max(1, rotateScale)));
+  }
   parent.appendChild(img);
 }
 
@@ -1552,7 +1558,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       el.tabIndex = 0;
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', itemTooltip(item));
-      appendImage(el, item);
+      const imageScale = p.rotated ? Math.max(p.w / p.h, p.h / p.w) : 1;
+      appendImage(el, item, p.rotated === true, imageScale);
       appendAttunement(el, item);
       appendStackBadge(el, item);
       const location = findItemLocation(inv, item.id);

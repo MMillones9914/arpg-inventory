@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.11] - 2026-12-02
+
+### Changed
+- Rotated grid items now rotate their artwork 90 degrees along with the swapped frame, with an aspect-aware scale so the image still covers the new rectangular cell.
+
 ## [0.10.10] - 2026-12-02
 
 ### Changed

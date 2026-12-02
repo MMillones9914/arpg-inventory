@@ -178,6 +178,11 @@
   pointer-events: none;
 }
 
+.arpginv-item__img--rotated {
+  transform: rotate(90deg) scale(var(--arpginv-rotate-scale, 1));
+  transform-origin: 50% 50%;
+}
+
 .arpginv-item__name {
   pointer-events: none;
   word-break: break-word;
