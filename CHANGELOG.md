@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.9] - 2026-12-02
+
+### Fixed
+- Rotated placement is now preserved when moving an already rotated item: drag/place uses base grid + rotated flag consistently so a 2x3 rotated to 3x2 stays 3x2 after moving.
+
 ## [0.10.8] - 2026-12-02
 
 ### Fixed

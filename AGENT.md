@@ -207,4 +207,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.8 (rotación por menú contextual + fix R drag, drop externo al grid, toggle mandoble y huecos de layout/render)._
+_Última actualización: 0.10.9 (rotación persistente al mover, menú contextual Rotar, drop externo al grid, toggle mandoble y fixes de layout/render)._

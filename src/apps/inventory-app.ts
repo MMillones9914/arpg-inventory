@@ -1570,13 +1570,14 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         return;
       }
       const gridDims = this._effectiveGrid(item, this.dragRotated);
+      const baseGrid = getItemGrid(item);
       const state = this._buildEngineState(zone);
       const working = zone.placements[this.dragItemId]
         ? removeItem(state, this.dragItemId)
         : state;
       const token = {
         id: this.dragItemId,
-        grid: gridDims,
+        grid: baseGrid,
         stack: this._zoneStack(item, zone),
         stackKey: item.name
       };
@@ -1816,9 +1817,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       return false;
     }
     const gridDims = this._effectiveGrid(item, this.dragRotated);
+    const baseGrid = getItemGrid(item);
     const stack = this._zoneStack(item, zone);
     const state = this._buildEngineState(zone);
-    const token = { id: draggedId, grid: gridDims, stack, stackKey: item.name };
+    const token = { id: draggedId, grid: baseGrid, stack, stackKey: item.name };
 
     // Build the state before clearing the source: a bag swapped in this zone
     // keeps its previous anchor, which the swap helper then exchanges.
