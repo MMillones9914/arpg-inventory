@@ -143,9 +143,11 @@ function enforceFoundryPlacement(actor: any, inv: any, itemIds: string[]) {
     const zoneId = owner && owner !== id && available.has(owner) ? owner : 'main';
     const zone = getInventoryZone(inv, zoneId);
     if (!zone) continue;
-    const kept = zone.placements?.[id] ?? null;
+    const inTrash = !!inv.trash?.placements?.[id];
+    const kept = inTrash ? inv.trash.placements[id] : (zone.placements?.[id] ?? null);
     removeItemFromInventory(inv, id); // Also clears any stale equipment slot.
-    zone.placements[id] = kept;
+    if (inTrash && inv.trash) inv.trash.placements[id] = kept;
+    else zone.placements[id] = kept;
   }
 }
 
@@ -259,10 +261,12 @@ export function getActorInventory(actor: any) {
   enforceFoundryPlacement(actor, inv, itemIds);
   normalizeZonePlacements(actor, inv, settings);
   for (const container of inv.containers) normalizeZonePlacements(actor, container, settings);
+  if (inv.trash) normalizeZonePlacements(actor, inv.trash, settings);
   reflowZonePlacements(actor, inv);
   for (const container of inv.containers) {
     if (container.available !== false) reflowZonePlacements(actor, container);
   }
+  if (inv.trash) reflowZonePlacements(actor, inv.trash);
   return inv;
 }
 

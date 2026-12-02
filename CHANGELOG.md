@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.20] - 2026-12-02
+
+### Added
+- Trash staging window (6x6): docked side window opened by a trash button, non-movable, for temporarily holding items while reorganizing inventory.
+- Trash purge action deletes all items currently in trash after confirmation; closing inventory/trash with trashed items warns and can delete them on accept.
+
+### Changed
+- Inventory schema bumped to v6 with persisted `trash` zone.
+
 ## [0.10.19] - 2026-12-02
 
 ### Fixed

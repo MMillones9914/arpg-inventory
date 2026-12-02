@@ -62,13 +62,26 @@
       "ContextDeleteContent": "Delete {name}?",
       "CopiedLink": "Item link copied to clipboard.",
       "ContextRotate": "Rotate",
-      "CannotRotate": "Cannot rotate this item."
+      "CannotRotate": "Cannot rotate this item.",
+      "TrashZone": "Trash"
     },
     "Keybindings": {
       "OpenInventory": {
         "Name": "Open ARPG Inventory",
         "Hint": "Opens or closes the ARPG inventory window (default: B)."
       }
+    },
+    "Trash": {
+      "Title": "Trash",
+      "Toggle": "Open trash",
+      "Hint": "Drop items here to stage them for deletion.",
+      "DeleteBtn": "Delete all items in trash",
+      "DeleteTitle": "Delete trashed items",
+      "DeleteContent": "Delete all {count} item(s) in the trash? This cannot be undone.",
+      "CloseTitle": "Trash has items",
+      "CloseContent": "Closing the inventory will delete all items in the trash. Continue?",
+      "CloseBlocked": "Empty trash before closing.",
+      "Empty": "Trash is empty."
     }
   }
 }

@@ -24,7 +24,7 @@ import {
 describe('grid-model', () => {
   it('creates empty inventory with defaults, slots and containers', () => {
     const inv = createEmptyInventory({ defaultCols: 5, defaultRows: 4 });
-    expect(inv.version).toBe(5);
+    expect(inv.version).toBe(6);
     expect(inv.capacity.cols).toBe(10);
     expect(inv.capacity.rows).toBe(3);
     expect(inv.capacity.spaces).toBe(25);
@@ -52,7 +52,7 @@ describe('grid-model', () => {
   it('migrates v0 with items map', () => {
     const raw = { items: { a: { position: { x: 1, y: 2 } } } };
     const inv = migrateInventory(raw);
-    expect(inv.version).toBe(5);
+    expect(inv.version).toBe(6);
     expect(inv.placements.a).toEqual({ x: 1, y: 2 });
   });
 
@@ -64,7 +64,7 @@ describe('grid-model', () => {
       containers: []
     };
     const inv = migrateInventory(raw);
-    expect(inv.version).toBe(5);
+    expect(inv.version).toBe(6);
     expect(inv.weaponSets.active).toBe('I');
     expect(inv.weaponSets.sets.I).toEqual({ mainhand: 'sword', offhand: 'dagger' });
     expect(inv.weaponSets.sets.II).toEqual({ mainhand: null, offhand: null });
@@ -98,7 +98,7 @@ describe('grid-model', () => {
       }
     };
     const inv = migrateInventory(raw);
-    expect(inv.version).toBe(5);
+    expect(inv.version).toBe(6);
     expect(inv.weaponSets.active).toBe('I');
     expect(inv.weaponSets.sets.III).toBeUndefined();
     expect(inv.placements.b).toBeNull();

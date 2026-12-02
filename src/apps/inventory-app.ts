@@ -46,6 +46,7 @@ import { isInventoryItem } from '../data/inventory-items';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
+import { TrashApp } from './trash-app';
 import { withInventoryBatch } from '../utils/inventory-batch';
 import { deleteItems, flushItemUpdates, mergeItemUpdate } from '../utils/item-updates';
 import { pointToCell } from '../engine/grid-geometry';
@@ -149,6 +150,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _uiKeyHandler: ((ev: KeyboardEvent) => void) | null = null;
   _tooltipEl: HTMLElement | null = null;
   _updateDragPreview: ((clientX: number, clientY: number) => void) | null = null;
+  trashApp: TrashApp | null = null;
+  _closingWithTrashConfirm = false;
 
   constructor(options: any = {}) {
     super(options);
@@ -200,6 +203,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   /** Zone that owns an item according to dnd5e's real container field. */
   _itemZoneId(item: any, inv: any) {
+    if (inv?.trash?.placements?.[String(item?.id)]) return 'trash';
     const owner = itemContainerId(item);
     if (!owner || owner === String(item?.id)) return 'main';
     const container = inv?.containers?.find(
@@ -221,7 +225,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       changes['system.equipped'] = false;
     }
     if (this._supportsItemField(item, 'container')) {
-      const containerId = zoneId === 'main' ? null : zoneId;
+      // Trash is a staging zone, not a real dnd5e container.
+      const containerId = (zoneId === 'main' || zoneId === 'trash') ? null : zoneId;
       if (itemContainerId(item) !== containerId) changes['system.container'] = containerId;
     }
     if (!Object.keys(changes).length) return;
@@ -615,11 +620,20 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         icon: item?.img || containerPlaceholder(container.name)
       });
     }
+    if (inv.trash) {
+      defs.push({
+        id: 'trash',
+        name: this._localize('ARPGINV.App.TrashZone', 'Trash'),
+        zone: inv.trash,
+        available: true,
+        icon: 'icons/svg/trash.svg'
+      });
+    }
     return defs;
   }
 
   _availableZoneDefs(inv?: any) {
-    return this._zoneDefs(inv).filter((zone) => zone.available);
+    return this._zoneDefs(inv).filter((zone) => zone.available && zone.id !== 'trash');
   }
 
   _warnUnavailableContainer(zone: any) {
@@ -1067,7 +1081,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       try {
         const inv = getActorInventory(this.actor);
         const loc = itemId ? findItemLocation(inv, itemId) : null;
-        const inGrid = !!loc && (loc.kind === 'main' || loc.kind === 'container');
+        const inGrid = !!loc && (loc.kind === 'main' || loc.kind === 'container' || loc.kind === 'trash');
         if (inGrid && getItemGrid(item).rotatable) {
           const rotateOption: any = {
             name: 'arpg-rotate',
@@ -1104,7 +1118,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       (target?.closest?.('[data-item-id]') as HTMLElement | null)?.dataset?.itemId;
     const inv = getActorInventory(this.actor);
     const loc = findItemLocation(inv, String(item?.id));
-    const inGrid = !!loc && (loc.kind === 'main' || loc.kind === 'container');
+    const inGrid = !!loc && (loc.kind === 'main' || loc.kind === 'container' || loc.kind === 'trash');
     const canRotate = inGrid && getItemGrid(item).rotatable;
     return [
       {
@@ -1157,8 +1171,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!item) return false;
     const inv = getActorInventory(this.actor);
     const loc = findItemLocation(inv, itemId);
-    if (!loc || (loc.kind !== 'main' && loc.kind !== 'container')) return false;
-    const zone = loc.kind === 'main' ? inv : inv.containers?.find((c: any) => String(c.id) === String(loc.zoneId));
+    if (!loc || (loc.kind !== 'main' && loc.kind !== 'container' && loc.kind !== 'trash')) return false;
+    const zone = getInventoryZone(inv, String(loc.zoneId ?? (loc.kind === 'main' ? 'main' : '')));
     if (!zone) return false;
     const placement = this._normalizePlacement(itemId, zone);
     if (!placement) return false;
@@ -1188,7 +1202,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       return false;
     }
 
-    if (loc.kind === 'main') inv.placements = placed.placements;
+    if (zone) zone.placements = placed.placements;
     else zone.placements = placed.placements;
     if (!(await this._saveInventory(inv))) return false;
     playInventorySound('place');
@@ -1530,6 +1544,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const tabs = document.createElement('div');
     tabs.className = 'arpginv-tabs';
     for (const def of zoneDefs) {
+      if (def.id === 'trash') continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `arpginv-tab ${def.available ? 'arpginv-tab--available' : 'arpginv-tab--inactive'}`;
@@ -1696,6 +1711,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // reliably while a native drag is active.
 
     const ux = this._buildFilterBar();
+    const trashBtn = document.createElement('button');
+    trashBtn.type = 'button';
+    trashBtn.className = 'arpginv-trash-btn';
+    trashBtn.title = this._localize('ARPGINV.Trash.Toggle', 'Open trash');
+    trashBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+    trashBtn.addEventListener('click', async (ev) => { ev.preventDefault(); ev.stopPropagation(); await this._toggleTrash(); });
+    ux.appendChild(trashBtn);
     // Replace dynamic pane content; template provides the shell to avoid duplicates.
     inventoryPane.replaceChildren(weaponBar, weightBar, tabs, ux, info, grid);
 
@@ -1739,11 +1761,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this.dragRotated = false;
     try {
       const inv = getActorInventory(this.actor);
-      const loc = source?.kind === 'main' || source?.kind === 'container'
+      const loc = source?.kind === 'main' || source?.kind === 'container' || source?.kind === 'trash'
         ? source
         : findItemLocation(inv, itemId);
       if (loc?.kind === 'main' || loc?.kind === 'container') {
-        const zone = loc.kind === 'main' ? inv : inv.containers?.find((c: any) => String(c.id) === String(loc.zoneId));
+        const zone = getInventoryZone(inv, String(loc.zoneId ?? (loc.kind === 'main' ? 'main' : '')));
         const p = zone?.placements?.[itemId];
         const item = this.actor?.items?.get?.(itemId);
         if (p && item && getItemGrid(item).rotatable) {
@@ -1928,8 +1950,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       partial = res.partial === true;
       targetId = res.targetId;
     }
-    if (zoneId === 'main') inv.placements = placements;
-    else zone.placements = placements;
+    const targetZone = getInventoryZone(inv, zoneId);
+    if (targetZone) targetZone.placements = placements;
 
     if (!(await this._saveInventory(inv))) {
       this._endDrag();
@@ -1953,6 +1975,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     this._endDrag();
     this.render(true);
+    this.trashApp?.render?.(true);
     return true;
   }
 
@@ -2042,8 +2065,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const token = { id: itemId, grid, stack: getItemStack(item), stackKey: item.name };
     const placed = placeItem(state, token, spot.x, spot.y, false);
     if (!placed) return false;
-    if (zoneId === 'main') inv.placements = placed.placements;
-    else zone.placements = placed.placements;
+    const targetZone = getInventoryZone(inv, zoneId);
+    if (targetZone) targetZone.placements = placed.placements;
     if (!(await this._saveInventory(inv))) return false;
     const updates = new Map<string, any>();
     this._syncItemPlacement(item, zoneId, updates);
@@ -2051,6 +2074,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     playInventorySound('place');
     this._endDrag();
     this.render(true);
+    this.trashApp?.render?.(true);
     return true;
   }
 
@@ -2118,7 +2142,63 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     root.replaceChildren(element);
   }
 
+  async _toggleTrash() {
+    if (this.trashApp?.rendered) {
+      if (this.trashApp.hasItems()) {
+        const ok = await this.trashApp.confirmCloseIfNeeded();
+        if (!ok) return;
+      }
+      await this.trashApp.close({ force: true });
+      this.trashApp = null;
+      return;
+    }
+    const app = new TrashApp({ actor: this.actor, inventoryApp: this });
+    this.trashApp = app;
+    await app.render(true);
+    this._dockTrash();
+  }
+
+  _dockTrash() {
+    const app: any = this.trashApp;
+    if (!app?.rendered) return;
+    try {
+      const pos = (this as any).position ?? {};
+      const left = Number(pos.left ?? 0) + Number(pos.width ?? 710) + 8;
+      const top = Number(pos.top ?? 0);
+      app.setPosition({ __arpgDock: true, left, top });
+    } catch (e) { /* ignore */ }
+  }
+
+  setPosition(position: any = {}) {
+    const out = super.setPosition(position);
+    this._dockTrash();
+    return out;
+  }
+
+  async _dropItemToZone(itemId: string, zoneId: string, x: number, y: number) {
+    this.dragItemId = itemId;
+    if (!this.dragSource) this.dragSource = { kind: 'main', zoneId: 'main' };
+    return this._placeDraggedInZone(zoneId, x, y);
+  }
+
+  async _onRender(context: any, options: any) {
+    // @ts-ignore - AppV2 base may provide _onRender
+    const onRender = (Object.getPrototypeOf(Object.getPrototypeOf(this)) as any)?._onRender;
+    if (onRender) await onRender.call(this, context, options);
+    this._dockTrash();
+  }
+
   async close(options: any = {}) {
+    if (!this._closingWithTrashConfirm && this.trashApp?.rendered && this.trashApp.hasItems()) {
+      const ok = await this.trashApp.confirmCloseIfNeeded();
+      if (!ok) return this;
+      this._closingWithTrashConfirm = true;
+      try {
+        if (this.trashApp.rendered) await this.trashApp.close({ force: true });
+      } finally {
+        this._closingWithTrashConfirm = false;
+      }
+    }
     this._detachDragRotateListener();
     if (this._uiKeyHandler) {
       document.removeEventListener('keydown', this._uiKeyHandler);
@@ -2128,6 +2208,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this._tooltipEl?.remove();
     this._tooltipEl = null;
     this._endDrag();
+    if (this.trashApp?.rendered && !this._closingWithTrashConfirm) {
+      try { await this.trashApp.close({ force: true }); } catch (e) { /* ignore */ }
+    }
+    this.trashApp = null;
     return super.close(options);
   }
 }

@@ -1,0 +1,241 @@
+import { MODULE_ID } from '../constants';
+import { TRASH_ZONE_ID, getInventoryZone } from '../data/grid-model';
+import { getActorInventory, getItemStack, isItemStackable, setActorInventory } from '../data/inventory-service';
+import { isInventoryItem } from '../data/inventory-items';
+import { canEditInventory } from '../data/permissions';
+import { deleteItems, flushItemUpdates } from '../utils/item-updates';
+import { pointToCell } from '../engine/grid-geometry';
+import { createGridState, placeItem, removeItem } from '../engine/grid-engine';
+import { playInventorySound } from '../utils/sound';
+import { warn } from '../utils/logger';
+import type { InventoryApp } from './inventory-app';
+
+const CELL_SIZE = 34;
+
+function rarityClass(item: any) {
+  const raw = String(item?.system?.rarity ?? item?.rarity ?? 'common');
+  const slug = raw.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `arpginv-rarity--${slug || 'common'}`;
+}
+
+export class TrashApp extends foundry.applications.api.ApplicationV2 {
+  actor: any;
+  inventoryApp: InventoryApp;
+  _dragOver = false;
+
+  constructor(options: any = {}) {
+    super(options);
+    this.actor = options.actor ?? null;
+    this.inventoryApp = options.inventoryApp;
+  }
+
+  static DEFAULT_OPTIONS = {
+    id: 'arpg-inventory-trash',
+    classes: ['arpg-inventory', 'arpg-trash-window'],
+    window: { title: 'Trash', resizable: false, minimizable: false },
+    position: { width: 260, height: 'auto' }
+  };
+
+  get title() {
+    return this._localize('ARPGINV.Trash.Title', 'Trash');
+  }
+
+  _localize(key: string, fallback: string) {
+    try { return game.i18n?.localize?.(key) || fallback; } catch (e) { return fallback; }
+  }
+
+  _themeClass() {
+    const theme = game?.settings?.get?.(MODULE_ID, 'theme');
+    return `arpginv-theme--${['light', 'dark', 'highContrast'].includes(theme) ? theme : 'light'}`;
+  }
+
+  get editable() { return canEditInventory(game?.user, this.actor); }
+
+  trashItemIds(inv?: any): string[] {
+    const inventory = inv ?? getActorInventory(this.actor);
+    const zone = getInventoryZone(inventory, TRASH_ZONE_ID);
+    return Object.keys(zone?.placements ?? {}).filter((id) => !!zone.placements[id]);
+  }
+
+  hasItems(inv?: any): boolean {
+    return this.trashItemIds(inv).length > 0;
+  }
+
+  async _saveInventory(inv: any): Promise<boolean> {
+    const result = await setActorInventory(this.actor, inv);
+    if (result.applied) return true;
+    if (result.conflict) {
+      ui?.notifications?.warn?.('Inventory changed elsewhere; reloaded your copy');
+      this.inventoryApp?.render?.(true);
+      this.render(true);
+    }
+    return false;
+  }
+
+  async purgeItems(confirm = true): Promise<boolean> {
+    const inv = getActorInventory(this.actor);
+    const ids = this.trashItemIds(inv);
+    if (!ids.length) {
+      ui?.notifications?.info?.(this._localize('ARPGINV.Trash.Empty', 'Trash is empty.'));
+      return true;
+    }
+    if (confirm) {
+      const DialogV2 = (foundry as any)?.applications?.api?.DialogV2;
+      if (DialogV2?.confirm) {
+        const ok = await DialogV2.confirm({
+          window: { title: this._localize('ARPGINV.Trash.DeleteTitle', 'Delete trashed items') },
+          content: `<p>${this._localize('ARPGINV.Trash.DeleteContent', 'Delete all {count} item(s) in the trash? This cannot be undone.').replace('{count}', String(ids.length))}</p>`
+        });
+        if (!ok) return false;
+      }
+    }
+    const zone = getInventoryZone(inv, TRASH_ZONE_ID);
+    for (const id of ids) delete zone.placements[id];
+    if (!(await this._saveInventory(inv))) return false;
+    await deleteItems(this.actor, ids);
+    playInventorySound('place');
+    this.inventoryApp?.render?.(true);
+    this.render(true);
+    return true;
+  }
+
+  async confirmCloseIfNeeded(): Promise<boolean> {
+    if (!this.hasItems()) return true;
+    const DialogV2 = (foundry as any)?.applications?.api?.DialogV2;
+    if (DialogV2?.confirm) {
+      const ok = await DialogV2.confirm({
+        window: { title: this._localize('ARPGINV.Trash.CloseTitle', 'Trash has items') },
+        content: `<p>${this._localize('ARPGINV.Trash.CloseContent', 'Closing the inventory will delete all items in the trash. Continue?')}</p>`
+      });
+      if (!ok) return false;
+      await this.purgeItems(false);
+      return true;
+    }
+    // Fallback: no dialog API, be safe and block close.
+    ui?.notifications?.warn?.(this._localize('ARPGINV.Trash.CloseBlocked', 'Empty trash before closing.'));
+    return false;
+  }
+
+  async _renderHTML() {
+    const inv = getActorInventory(this.actor);
+    const zone = getInventoryZone(inv, TRASH_ZONE_ID);
+    const root = document.createElement('div');
+    root.className = `arpginv-root arpg-trash__root ${this._themeClass()}`;
+
+    const header = document.createElement('div');
+    header.className = 'arpg-trash__header';
+    const hint = document.createElement('div');
+    hint.className = 'arpg-trash__hint';
+    hint.textContent = this._localize('ARPGINV.Trash.Hint', 'Drop items here to stage them for deletion.');
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'arpg-trash__delete';
+    del.innerHTML = '<i class="fa-solid fa-trash"></i>';
+    del.title = this._localize('ARPGINV.Trash.DeleteBtn', 'Delete all items in trash');
+    del.addEventListener('click', async (ev) => { ev.preventDefault(); await this.purgeItems(true); });
+    header.append(hint, del);
+
+    const grid = document.createElement('div');
+    grid.className = 'arpginv-grid arpg-trash__grid';
+    grid.style.gridTemplateColumns = `repeat(${zone.capacity.cols}, ${CELL_SIZE}px)`;
+    grid.style.gridTemplateRows = `repeat(${zone.capacity.rows}, ${CELL_SIZE}px)`;
+    grid.dataset.cols = String(zone.capacity.cols);
+    grid.dataset.rows = String(zone.capacity.rows);
+
+    for (let y = 0; y < zone.capacity.rows; y++) {
+      for (let x = 0; x < zone.capacity.cols; x++) {
+        const cell = document.createElement('div');
+        cell.className = 'arpginv-cell';
+        cell.dataset.x = String(x);
+        cell.dataset.y = String(y);
+        cell.style.gridColumn = String(x + 1);
+        cell.style.gridRow = String(y + 1);
+        grid.appendChild(cell);
+      }
+    }
+
+    for (const item of this.actor?.items ?? []) {
+      if (!isInventoryItem(item)) continue;
+      const p = zone.placements?.[item.id];
+      if (!p) continue;
+      const el = document.createElement('div');
+      el.className = `arpginv-item ${rarityClass(item)}`;
+      el.draggable = this.editable;
+      el.dataset.itemId = item.id;
+      el.style.gridColumn = `${p.x + 1} / span ${p.w}`;
+      el.style.gridRow = `${p.y + 1} / span ${p.h}`;
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.title = item.name ?? '';
+      if (item.img) {
+        const img = document.createElement('img');
+        img.className = 'arpginv-item__img';
+        img.src = item.img;
+        img.alt = item.name ?? '';
+        if (p.rotated) {
+          img.classList.add('arpginv-item__img--rotated');
+          const base = (this.inventoryApp as any)._effectiveGrid?.(item, false) ?? { w: p.w, h: p.h };
+          img.style.setProperty('--arpginv-rotate-width', `${base.w * CELL_SIZE}px`);
+          img.style.setProperty('--arpginv-rotate-height', `${base.h * CELL_SIZE}px`);
+        }
+        el.appendChild(img);
+      }
+      if (isItemStackable(item)) {
+        const badge = document.createElement('span');
+        badge.className = 'arpginv-item__stack';
+        badge.textContent = `x${getItemStack(item).current}`;
+        el.appendChild(badge);
+      }
+      el.addEventListener('dragstart', (ev) => {
+        this.inventoryApp.dragItemId = item.id;
+        this.inventoryApp.dragSource = { kind: 'trash', zoneId: TRASH_ZONE_ID };
+        this.inventoryApp.dragRotated = !!p.rotated;
+        ev.dataTransfer?.setData('text/plain', item.id);
+        if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+      });
+      el.addEventListener('dragend', () => this.inventoryApp._endDrag?.());
+      grid.appendChild(el);
+    }
+
+    grid.addEventListener('dragover', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    grid.addEventListener('drop', async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const draggedId = this.inventoryApp?.dragItemId;
+      if (!draggedId) return;
+      const rect = grid.querySelector('.arpginv-cell')?.getBoundingClientRect();
+      if (!rect) return;
+      const cell = pointToCell({
+        left: rect.left, top: rect.top,
+        stepX: rect.width + 2, stepY: rect.height + 2,
+        cols: zone.capacity.cols, rows: zone.capacity.rows
+      }, ev.clientX, ev.clientY);
+      if (!cell) return;
+      await this.inventoryApp._dropItemToZone?.(draggedId, TRASH_ZONE_ID, cell.x, cell.y);
+      this.render(true);
+    });
+
+    root.append(header, grid);
+    return root;
+  }
+
+  _replaceHTML(element: HTMLElement, root: HTMLElement) {
+    root.replaceChildren(element);
+  }
+
+  async close(options: any = {}) {
+    // When closed directly, behave like inventory close guard.
+    if (!options.force && this.hasItems()) {
+      const ok = await this.confirmCloseIfNeeded();
+      if (!ok) return this;
+      return super.close({ ...options, force: true });
+    }
+    return super.close(options);
+  }
+
+  setPosition(position: any = {}) {
+    // Keep it docked/immovable by ignoring user moves unless forced by inventory.
+    if (!position.__arpgDock) return (this as any).position;
+    return super.setPosition(position);
+  }
+}

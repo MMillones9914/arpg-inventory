@@ -3,7 +3,7 @@
 
 import { MAX_GRID_COLS, spacesFromWeight, squareGrid } from './container-capacity';
 
-export const INVENTORY_SCHEMA_VERSION = 5;
+export const INVENTORY_SCHEMA_VERSION = 6;
 
 /** Two weapon loadouts per actor, shown above the weapon description. */
 export const WEAPON_SET_IDS = ['I', 'II'] as const;
@@ -11,6 +11,11 @@ export type WeaponSetId = (typeof WEAPON_SET_IDS)[number];
 
 /** Every grid keeps the same width; only the number of rows changes. */
 export const MAIN_GRID_COLS = MAX_GRID_COLS;
+
+/** Temporary staging zone; items inside are deleted when purged/confirmed. */
+export const TRASH_ZONE_ID = 'trash';
+export const TRASH_ZONE_COLS = 6;
+export const TRASH_ZONE_ROWS = 6;
 
 const DEFAULT_CAPACITY = {
   mode: 'manual',
@@ -278,6 +283,12 @@ export function createEmptyInventory(settings: any = {}) {
     weaponSets: normalizeWeaponSets(),
     containers: DEFAULT_CONTAINERS.map((c, i) => normalizeContainer(c, i, settings)),
     containerOrder: [],
+    trash: {
+      id: TRASH_ZONE_ID,
+      name: 'Trash',
+      capacity: normalizeCapacity({ cols: TRASH_ZONE_COLS, rows: TRASH_ZONE_ROWS, maxWeight: 0 }, { ...settings, defaultCols: TRASH_ZONE_COLS, defaultRows: TRASH_ZONE_ROWS, defaultMaxWeight: 0 }, TRASH_ZONE_COLS),
+      placements: {}
+    },
     revision: 0,
     updatedBy: null,
     updatedAt: null
@@ -342,6 +353,20 @@ export function migrateInventory(raw: any, settings: any = {}) {
   data.containerOrder = Array.isArray(data.containerOrder)
     ? data.containerOrder.map((id: any) => String(id))
     : [];
+  const trashSrc = data.trash && typeof data.trash === 'object' ? data.trash : {};
+  const trashCap = normalizeCapacity(
+    { ...(trashSrc.capacity ?? {}), cols: TRASH_ZONE_COLS, rows: TRASH_ZONE_ROWS, maxWeight: 0 },
+    { ...settings, defaultCols: TRASH_ZONE_COLS, defaultRows: TRASH_ZONE_ROWS, defaultMaxWeight: 0 },
+    TRASH_ZONE_COLS
+  );
+  trashCap.cols = TRASH_ZONE_COLS;
+  trashCap.rows = TRASH_ZONE_ROWS;
+  data.trash = {
+    id: TRASH_ZONE_ID,
+    name: typeof trashSrc.name === 'string' && trashSrc.name ? trashSrc.name : 'Trash',
+    capacity: trashCap,
+    placements: trashSrc.placements && typeof trashSrc.placements === 'object' ? { ...trashSrc.placements } : {}
+  };
   data.revision = Math.max(0, Math.floor(Number(data.revision) || 0));
   data.version = INVENTORY_SCHEMA_VERSION;
   return data;
@@ -363,6 +388,9 @@ export function normalizeActorInventory(raw: any, actorItemIds: any = [], settin
       if (!idSet.has(id)) delete container.placements[id];
     }
   }
+  for (const id of Object.keys(inv.trash?.placements ?? {})) {
+    if (!idSet.has(id)) delete inv.trash.placements[id];
+  }
   for (const slot of EQUIPMENT_SLOTS) {
     if (inv.equipment[slot.id] && !idSet.has(inv.equipment[slot.id])) {
       inv.equipment[slot.id] = null;
@@ -382,6 +410,7 @@ export function normalizeActorInventory(raw: any, actorItemIds: any = [], settin
 export function getInventoryZone(inv: any, zoneId: string) {
   if (!inv) return null;
   if (zoneId === 'main') return inv;
+  if (zoneId === TRASH_ZONE_ID) return inv.trash ?? null;
   return inv.containers?.find((c: any) => c.id === zoneId) ?? null;
 }
 
@@ -400,6 +429,7 @@ export function findItemLocation(inv: any, itemId: string) {
     if (String(inv.equipment?.[slot.id] ?? '') === String(itemId)) return { kind: 'equipment', slot: slot.id };
   }
   if (inv.placements?.[itemId]) return { kind: 'main', zoneId: 'main' };
+  if (inv.trash?.placements?.[itemId]) return { kind: 'trash', zoneId: TRASH_ZONE_ID };
   for (const container of inv.containers ?? []) {
     if (container.placements?.[itemId]) {
       return { kind: 'container', zoneId: container.id };
@@ -431,6 +461,10 @@ export function removeItemFromInventory(inv: any, itemId: string) {
   }
   if (itemId in (inv.placements ?? {})) {
     delete inv.placements[itemId];
+    removed = true;
+  }
+  if (itemId in (inv.trash?.placements ?? {})) {
+    delete inv.trash.placements[itemId];
     removed = true;
   }
   for (const container of inv.containers ?? []) {
