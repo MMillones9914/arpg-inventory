@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.13] - 2026-12-02
+
+### Added
+- Inventory organizer button: re-packs the active zone with a deterministic low-memory best-fit pass. Items are grouped by functional category, then size, rarity and name; the packer rotates an item only when that orientation is needed or places it earlier.
+- Shift+click on **Sort** packs every available zone (main inventory + containers) using the same pass.
+- Sorting is atomic: if every item cannot fit in the targeted zone(s), the inventory is left untouched and a warning is shown. Foundry container membership and equipped items are never changed by sorting.
+
 ## [0.10.12] - 2026-12-02
 
 ### Fixed

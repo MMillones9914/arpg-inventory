@@ -38,6 +38,9 @@
     "App": {
       "Title": "ARPG Inventory",
       "Search": "Search items...",
+      "Sort": "Sort",
+      "SortHint": "Automatically organize this zone by category and size (Shift: all zones)",
+      "CannotSort": "Could not organize this zone without leaving items out. Nothing was changed.",
       "Filters": "Filters",
       "Help": "Shortcuts",
       "AllTypes": "All types",

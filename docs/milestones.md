@@ -39,7 +39,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 
 ## M4 — Drag & Drop (0.4.0) ✅
 - [x] DnD con snap, preview, validación
-- [x] Rotación con tecla, cancelación (fix fiabilidad R en 0.10.7, rotación persistente en 0.10.9 auto-hueco al rotar en 0.10.10 y rotación visual de imagen en 0.10.11)
+- [x] Rotación con tecla, cancelación (fix fiabilidad R en 0.10.7, rotación persistente en 0.10.9, auto-hueco al rotar en 0.10.10 y rotación visual de imagen en 0.10.11)
 - [x] Apilado automático y split (stack)
 - [x] Auto-colocación inicial de items
 - [x] Correcciones de colocación/hit-testing y normalización (0.4.13)
@@ -85,6 +85,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Quiver como slot 1×2 con capacidad de 20 flechas, munición 1×2 e intercambio de posiciones entre bolsas (0.7.5)
 - [x] Reordenación de pestañas de contenedores arrastrando una sobre otra, con orden persistente (0.7.6)
 - [x] Filtro de tipos: hechizos, rasgos, clases, subclases, especies, antecedentes y demás objetos no físicos quedan fuera del inventario (0.7.7)
+- [x] Organizador de inventario por categoría/tamaño/rareza con empaquetado best-fit y rotación automática; clic ordena la zona activa y Shift+clic todas; si no caben todos los objetos, no modifica nada (0.10.13)
 
 ## M8 — Multiplayer, permissions & sync (0.8.0) ✅
 - [x] Permisos GM/Jugador: el GM edita cualquier actor, el jugador solo los suyos; observadores en solo lectura (0.8.0)

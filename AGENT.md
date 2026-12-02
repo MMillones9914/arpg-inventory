@@ -66,6 +66,7 @@ src/
 │   └── ux.ts                      # filtros, opciones, peso y tooltips (puro)
 ├── engine/
 │   ├── grid-engine.ts             # ocupación, colisión, rotación, stacking e intercambio de bolsas
+│   ├── inventory-sorter.ts        # organizador best-fit por categoría/tamaño (puro, testeable)
 │   └── grid-geometry.ts           # viewport -> celda (puro, testeable)
 ├── hooks/
 │   ├── dnd5e-hooks.ts             # sync de items/actores
@@ -94,7 +95,7 @@ tests/{data,engine}/*.test.ts   # incluye dnd5e.test.ts y ux.test.ts
 - Cadenas visibles al usuario: usar `game.i18n.localize` cuando exista clave en `lang/en.json`.
 - Reglas dnd5e y permisos van en `src/data/dnd5e.ts` (puro, testeable); la UI solo consume esos helpers.
 - Mutar flags del inventario está permitido únicamente al GM (`canEditInventory`); otros usuarios ven la app en solo lectura.
-- Lógica de UX no dependiente de Foundry va en `src/data/ux.ts` (puro, testeable); los icons de placeholders en `src/data/placeholders.ts`; las reglas de contenedores en `src/data/containers.ts`; la capacidad derivada en `src/data/container-capacity.ts`; el filtro de tipos de ítem en `src/data/inventory-items.ts`; los permisos en `src/data/permissions.ts` y las revisiones en `src/data/inventory-sync.ts`; el sonido opcional en `src/utils/sound.ts`.
+- El organizador de inventario vive en `src/engine/inventory-sorter.ts` (puro, testeable): ordena por categoría, tamaño, rareza y nombre, coloca cada objeto en el primer hueco superior-izquierdo y solo rota cuando mejora la posición; el botón ordena la zona activa y Shift+clic todas las disponibles, y si no caben todos los objetos no escribe nada. Lógica de UX no dependiente de Foundry va en `src/data/ux.ts` (puro, testeable); los icons de placeholders en `src/data/placeholders.ts`; las reglas de contenedores en `src/data/containers.ts`; la capacidad derivada en `src/data/container-capacity.ts`; el filtro de tipos de ítem en `src/data/inventory-items.ts`; los permisos en `src/data/permissions.ts` y las revisiones en `src/data/inventory-sync.ts`; el sonido opcional en `src/utils/sound.ts`.
 - Un placeholder solo se renderiza cuando el slot/arma/zona está vacío; todos usan el mismo filtro grisáreo y opacidad para quedar como fondo. La excepción son las pestañas de zona disponibles (icono a color) y las armas (placeholder a pantalla completa).
 - `backpack` se habilita con cualquier ítem de tipo `container`; `quiver` por nombre (`quiver`/`carcaj`). Si no hay contenedor, la pestaña sigue visible pero inactiva (grisárea, borde discontinuo, `aria-disabled`) y avisa con `ui.notifications.warn` al intentar usarla; sus ítems se reubican en una zona válida.
 - La pestaña de un contenedor disponible usa la imagen del ítem contenedor del actor; si no existe, usa el icono core atenuado.
@@ -207,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.12 (rotación de imagen con proporciones correctas, auto-búsqueda de hueco al rotar, menú contextual Rotar, drop externo al grid, toggle mandoble y fixes de layout/render)._
+_Última actualización: 0.10.13 (organizador de inventario best-fit, rotación de imagen con proporciones correctas, auto-búsqueda de hueco al rotar, menú contextual Rotar, drop externo al grid, toggle mandoble y fixes de layout/render)._

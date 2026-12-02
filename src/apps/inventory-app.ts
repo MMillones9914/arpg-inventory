@@ -33,6 +33,7 @@ import {
   EMPTY_FILTERS,
   SHORTCUTS,
   filterOptions,
+  itemRarity,
   itemType,
   itemWeight,
   matchingItemIds,
@@ -58,6 +59,7 @@ import {
   splitDragAmount,
   swapItems
 } from '../engine/grid-engine';
+import { sortZonePlacements, type SortableInventoryItem } from '../engine/inventory-sorter';
 
 const CELL_SIZE = 34;
 const TWO_HANDS_ICON = 'icons/skills/melee/hand-grip-staff-blue.webp';
@@ -759,6 +761,59 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (changed) await this._saveInventory(inv);
   }
 
+  /**
+   * Re-pack the active zone (or every available zone with Shift). Items stay
+   * in their real Foundry container; if any zone cannot fit every object,
+   * nothing is written.
+   */
+  async _sortActiveZone(allZones = false) {
+    if (!this.editable) return false;
+    const inv = getActorInventory(this.actor);
+    const zoneIds = allZones
+      ? this._availableZoneDefs(inv).map((def) => def.id)
+      : [this.activeZone];
+    const pending: Array<{ zone: any; placements: any }> = [];
+
+    for (const zoneId of zoneIds) {
+      const zone = getInventoryZone(inv, zoneId);
+      if (!zone) continue;
+      const items: SortableInventoryItem[] = [];
+      for (const itemId of Object.keys(zone.placements ?? {})) {
+        if (!zone.placements[itemId]) continue;
+        const item = this.actor?.items?.get?.(itemId);
+        if (!item || !isInventoryItem(item)) continue;
+        const placement = this._normalizePlacement(itemId, zone);
+        if (!placement) continue;
+        items.push({
+          id: itemId,
+          name: String(item.name ?? ''),
+          category: itemType(item),
+          rarity: itemRarity(item),
+          grid: getItemGrid(item),
+          stack: this._zoneStack(item, zone),
+          stackKey: placement.stackKey ?? item.name,
+          preferredRotated: placement.rotated === true
+        });
+      }
+      const placements = sortZonePlacements(items, zone.capacity.cols, zone.capacity.rows);
+      if (!placements) {
+        ui.notifications?.warn?.(this._localize(
+          'ARPGINV.App.CannotSort',
+          'No se pudo organizar la zona sin dejar objetos fuera. No se hicieron cambios.'
+        ));
+        playInventorySound('invalid');
+        return false;
+      }
+      pending.push({ zone, placements });
+    }
+
+    for (const entry of pending) entry.zone.placements = entry.placements;
+    if (!(await this._saveInventory(inv))) return false;
+    playInventorySound('place');
+    this.render(true);
+    return true;
+  }
+
   // ---- M7: filters, tooltips, shortcuts ------------------------------------
 
   _hasActiveFilters() {
@@ -824,6 +879,22 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     search.addEventListener('input', () => {
       this.filters.query = search.value;
       this._applyFilters();
+    });
+
+    const sortBtn = document.createElement('button');
+    sortBtn.type = 'button';
+    sortBtn.className = 'arpginv-sort-toggle';
+    sortBtn.textContent = this._localize('ARPGINV.App.Sort', 'Ordenar');
+    sortBtn.title = this._localize(
+      'ARPGINV.App.SortHint',
+      'Organiza automáticamente esta zona por categoría y tamaño (Shift: todas las zonas)'
+    );
+    sortBtn.setAttribute('aria-label', sortBtn.title);
+    sortBtn.disabled = !this.editable;
+    sortBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      void this._sortActiveZone(ev.shiftKey === true);
     });
 
     const toggle = document.createElement('button');
@@ -907,7 +978,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       helpBtn.setAttribute('aria-expanded', String(!help.hidden));
     });
 
-    bar.append(search, toggle, count, helpBtn);
+    bar.append(search, sortBtn, toggle, count, helpBtn);
     wrapper.append(bar, panel, help);
     return wrapper;
   }

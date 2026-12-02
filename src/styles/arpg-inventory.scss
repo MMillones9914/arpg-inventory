@@ -807,12 +807,18 @@
 }
 
 .arpginv-filter-toggle,
+.arpginv-sort-toggle,
 .arpginv-help-toggle {
   flex: 0 0 auto;
   height: 22px;
   padding: 1px 6px;
   font-size: 10px;
   cursor: pointer;
+}
+
+.arpginv-sort-toggle:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 .arpginv-help-toggle {
