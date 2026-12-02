@@ -90,7 +90,7 @@ function zoneWeight(actor: any, zone: any) {
   return total;
 }
 
-function appendImage(parent: HTMLElement, item: any, rotated = false, rotateScale = 1) {
+function appendImage(parent: HTMLElement, item: any, rotated = false) {
   if (!item?.img) return;
   const img = document.createElement('img');
   img.className = 'arpginv-item__img';
@@ -98,9 +98,12 @@ function appendImage(parent: HTMLElement, item: any, rotated = false, rotateScal
   img.alt = item.name;
   if (rotated) {
     img.classList.add('arpginv-item__img--rotated');
-    // The frame swaps dimensions; scale the 90° image so it still covers the
-    // new rectangular cell without leaving empty corners.
-    img.style.setProperty('--arpginv-rotate-scale', String(Math.max(1, rotateScale)));
+    // Size the image with the item's base footprint before rotating. After the
+    // 90° turn its visual box matches the swapped frame exactly, so the art
+    // keeps the same scale/proportions it had in the unrotated position.
+    const base = getItemGrid(item);
+    img.style.setProperty('--arpginv-rotate-width', `${base.w * CELL_SIZE}px`);
+    img.style.setProperty('--arpginv-rotate-height', `${base.h * CELL_SIZE}px`);
   }
   parent.appendChild(img);
 }
@@ -1558,8 +1561,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       el.tabIndex = 0;
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', itemTooltip(item));
-      const imageScale = p.rotated ? Math.max(p.w / p.h, p.h / p.w) : 1;
-      appendImage(el, item, p.rotated === true, imageScale);
+      appendImage(el, item, p.rotated === true);
       appendAttunement(el, item);
       appendStackBadge(el, item);
       const location = findItemLocation(inv, item.id);

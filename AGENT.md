@@ -207,4 +207,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.11 (rotación de marco + imagen, auto-búsqueda de hueco al rotar, menú contextual Rotar, drop externo al grid, toggle mandoble y fixes de layout/render)._
+_Última actualización: 0.10.12 (rotación de imagen con proporciones correctas, auto-búsqueda de hueco al rotar, menú contextual Rotar, drop externo al grid, toggle mandoble y fixes de layout/render)._

@@ -179,7 +179,11 @@
 }
 
 .arpginv-item__img--rotated {
-  transform: rotate(90deg) scale(var(--arpginv-rotate-scale, 1));
+  inset: 0;
+  margin: auto;
+  width: var(--arpginv-rotate-width, 100%);
+  height: var(--arpginv-rotate-height, 100%);
+  transform: rotate(90deg);
   transform-origin: 50% 50%;
 }
 

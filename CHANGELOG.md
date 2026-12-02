@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.12] - 2026-12-02
+
+### Fixed
+- Rotated item artwork now keeps the exact same scale/proportions as its unrotated view: the image is sized to the item's base footprint first, then rotated 90°, so the swapped frame matches the rotated visual box without stretching or extra scaling.
+
 ## [0.10.11] - 2026-12-02
 
 ### Changed
