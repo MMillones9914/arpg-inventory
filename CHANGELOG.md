@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.17] - 2026-12-02
+
+### Changed
+- Theme backgrounds now scale to the inventory window height (`background-size: auto 100%`) and stay centered, avoiding stretched artwork while keeping visible detail.
+
 ## [0.10.16] - 2026-12-02
 
 ### Fixed
