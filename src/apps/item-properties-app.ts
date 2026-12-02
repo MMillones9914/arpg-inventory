@@ -34,7 +34,7 @@ export class ItemPropertiesApp extends foundry.applications.api.ApplicationV2 {
 
   async _renderHTML() {
     const root = document.createElement('div');
-    root.className = `arpg-properties__root ${this._themeClass()}`;
+    root.className = `arpginv-root arpg-properties__root ${this._themeClass()}`;
 
     const form = document.createElement('form');
     form.className = 'arpg-properties__form';

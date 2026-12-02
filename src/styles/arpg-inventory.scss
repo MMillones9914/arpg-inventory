@@ -1044,6 +1044,14 @@
   box-sizing: border-box;
   font-family: var(--font-primary, sans-serif);
   color: var(--arpginv-text);
+  background: var(--arpginv-surface);
+  color-scheme: light;
+}
+
+.arpginv-root.arpginv-theme--dark.arpg-properties__root,
+.arpginv-theme--dark .arpg-properties__root,
+.arpginv-theme--highContrast .arpg-properties__root {
+  color-scheme: dark;
 }
 
 .arpg-properties__form {
@@ -1063,10 +1071,15 @@
   width: 100%;
   box-sizing: border-box;
   padding: 4px 6px;
-  border: 1px solid var(--arpginv-info-border);
+  border: 1px solid var(--arpginv-control-border, var(--arpginv-info-border));
   border-radius: 3px;
   background: var(--arpginv-control-bg);
-  color: var(--arpginv-text);
+  color: var(--arpginv-control-text, var(--arpginv-text));
+}
+
+.arpg-properties__input::placeholder {
+  color: var(--arpginv-control-placeholder, var(--arpginv-info-muted));
+  opacity: 1;
 }
 
 .arpg-properties__check {
@@ -1101,4 +1114,12 @@
   display: flex;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.arpg-properties__actions button {
+  color: var(--arpginv-control-text, var(--arpginv-text));
+  background: var(--arpginv-control-bg);
+  border: 1px solid var(--arpginv-control-border, var(--arpginv-info-border));
+  border-radius: 3px;
+  padding: 4px 8px;
 }

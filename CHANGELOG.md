@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.19] - 2026-12-02
+
+### Fixed
+- ARPG Propiedades: improved text, input, hint, button, and error contrast in dark/high-contrast themes so dimension editing is readable.
+
 ## [0.10.18] - 2026-12-02
 
 ### Changed
