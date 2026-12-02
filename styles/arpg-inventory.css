@@ -1,6 +1,7 @@
 @charset "UTF-8";
 .arpg-inventory,
-.arpg-properties__root {
+.arpg-properties__root,
+.arpginv-root {
   --arpginv-space: 5px;
   --arpginv-text: var(--color-text, #191813);
   --arpginv-surface: rgba(255, 255, 255, 0.95);
@@ -28,7 +29,9 @@
 }
 
 .arpg-inventory.arpginv-theme--dark,
-.arpg-properties__root.arpginv-theme--dark {
+.arpg-properties__root.arpginv-theme--dark,
+.arpginv-root.arpginv-theme--dark,
+.arpginv-theme--dark {
   --arpginv-text: #ffffff;
   --arpginv-surface: #1b1b20;
   --arpginv-surface-overlay: rgba(16, 16, 20, 0.62);
@@ -53,7 +56,9 @@
 }
 
 .arpg-inventory.arpginv-theme--high-contrast,
-.arpg-properties__root.arpginv-theme--high-contrast {
+.arpg-properties__root.arpginv-theme--high-contrast,
+.arpginv-root.arpginv-theme--high-contrast,
+.arpginv-theme--highContrast {
   --arpginv-text: #ffffff;
   --arpginv-surface: #000000;
   --arpginv-surface-overlay: rgba(0, 0, 0, 0);

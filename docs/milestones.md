@@ -86,7 +86,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Reordenación de pestañas de contenedores arrastrando una sobre otra, con orden persistente (0.7.6)
 - [x] Filtro de tipos: hechizos, rasgos, clases, subclases, especies, antecedentes y demás objetos no físicos quedan fuera del inventario (0.7.7)
 - [x] Organizador de inventario por categoría/tamaño/rareza con empaquetado best-fit y rotación automática; clic ordena la zona activa y Shift+clic todas; si no caben todos los objetos, no modifica nada (0.10.13)
-- [x] Fondos por tema (`background/white-background.jpg` claro, `background/dark-background.webp` oscuro) y legibilidad mejorada en buscador/filtros/shortcuts (0.10.14, fix empaquetado 0.10.15)
+- [x] Fondos por tema (`background/white-background.jpg` claro, `background/dark-background.webp` oscuro) y legibilidad mejorada en buscador/filtros/shortcuts (0.10.14, fix empaquetado 0.10.15, fix aplicación CSS 0.10.16)
 
 ## M8 — Multiplayer, permissions & sync (0.8.0) ✅
 - [x] Permisos GM/Jugador: el GM edita cualquier actor, el jugador solo los suyos; observadores en solo lectura (0.8.0)

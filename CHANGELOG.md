@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.16] - 2026-12-02
+
+### Fixed
+- Theme CSS selectors now also target `.arpginv-root` / `.arpginv-theme--*` so light/dark/high-contrast and background images apply reliably in the rendered inventory root.
+
 ## [0.10.15] - 2026-12-02
 
 ### Fixed
