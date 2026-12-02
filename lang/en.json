@@ -57,7 +57,9 @@
       "ContextCopyLink": "Copy Link",
       "ContextDeleteTitle": "Delete Item",
       "ContextDeleteContent": "Delete {name}?",
-      "CopiedLink": "Item link copied to clipboard."
+      "CopiedLink": "Item link copied to clipboard.",
+      "ContextRotate": "Rotate",
+      "CannotRotate": "Cannot rotate this item."
     },
     "Keybindings": {
       "OpenInventory": {

@@ -650,6 +650,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const p = this._normalizePlacement(itemId, zone);
       if (!p) continue;
       const item = this.actor?.items?.get?.(itemId);
+      // Placement stores effective w/h; engine expects base grid+rotated. Since
+      // we store effective dims, pass rotated=false and preserve rotated flag.
       const token = {
         id: itemId,
         grid: { w: p.w, h: p.h, rotatable: true },
@@ -659,7 +661,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const placed = placeItem(state, token, p.x, p.y, false);
       if (placed) {
         state = placed;
-        state.placements[itemId].rotated = p.rotated;
+        state.placements[itemId].rotated = p.rotated === true;
       } else {
         zone.placements[itemId] = null;
       }
@@ -981,6 +983,26 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       if (!item) return;
       options = buildDnd5eItemContextOptions(this.actor, item, target)
         ?? this._fallbackContextOptions(item);
+      // Add ARPG rotate option for items placed in a grid zone.
+      try {
+        const inv = getActorInventory(this.actor);
+        const loc = itemId ? findItemLocation(inv, itemId) : null;
+        const inGrid = !!loc && (loc.kind === 'main' || loc.kind === 'container');
+        if (inGrid && getItemGrid(item).rotatable) {
+          const rotateOption: any = {
+            name: 'arpg-rotate',
+            icon: '<i class="fa-solid fa-rotate-right"></i>',
+            label: this._localize('ARPGINV.App.ContextRotate', 'Rotar'),
+            group: 'action',
+            condition: () => this.editable && item.isOwner !== false,
+            visible: () => this.editable && item.isOwner !== false,
+            callback: () => void this._rotateContextItem(itemId),
+            onClick: () => void this._rotateContextItem(itemId)
+          };
+          const openIdx = options.findIndex((o) => /open|view|sheet/i.test(String(o?.name ?? o?.label ?? '')));
+          options.splice(openIdx >= 0 ? openIdx + 1 : 0, 0, rotateOption);
+        }
+      } catch (_e) { /* ignore rotate option injection failures */ }
       // Same order as dnd5e so modules can also replace the array wholesale.
       ui.context.menuItems = options;
       Hooks.callAll?.('dnd5e.getItemContextOptions', item, options);
@@ -1000,11 +1022,23 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const t = (key: string, fallback: string) => this._localize(`ARPGINV.App.${key}`, fallback);
     const idOf = (_event: any, target: HTMLElement) =>
       (target?.closest?.('[data-item-id]') as HTMLElement | null)?.dataset?.itemId;
+    const inv = getActorInventory(this.actor);
+    const loc = findItemLocation(inv, String(item?.id));
+    const inGrid = !!loc && (loc.kind === 'main' || loc.kind === 'container');
+    const canRotate = inGrid && getItemGrid(item).rotatable;
     return [
       {
         label: t('ContextOpen', 'Open Item Sheet'),
         icon: 'fa-solid fa-eye',
         onClick: (_event: any, target: HTMLElement) => this._openItemSheet(idOf(null, target))
+      },
+      {
+        name: 'arpg-rotate',
+        label: t('ContextRotate', 'Rotar'),
+        icon: '<i class="fa-solid fa-rotate-right"></i>',
+        group: 'action',
+        condition: () => this.editable && item.isOwner !== false && canRotate,
+        callback: (_event: any, target: HTMLElement) => void this._rotateContextItem(idOf(null, target))
       },
       {
         label: t('ContextDuplicate', 'Duplicate'),
@@ -1035,6 +1069,49 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     delete data.id;
     await this.actor.createEmbeddedDocuments('Item', [data]);
     this.render(true);
+  }
+
+  async _rotateContextItem(itemId?: string) {
+    if (!this.editable || !itemId) return false;
+    const item = this.actor?.items?.get?.(itemId);
+    if (!item) return false;
+    const inv = getActorInventory(this.actor);
+    const loc = findItemLocation(inv, itemId);
+    if (!loc || (loc.kind !== 'main' && loc.kind !== 'container')) return false;
+    const zone = loc.kind === 'main' ? inv : inv.containers?.find((c: any) => String(c.id) === String(loc.zoneId));
+    if (!zone) return false;
+    const placement = this._normalizePlacement(itemId, zone);
+    if (!placement) return false;
+    const grid = getItemGrid(item);
+    if (!grid.rotatable) return false;
+
+    const state = this._buildEngineState(zone);
+    if (!state.placements[itemId]) return false;
+    const removed = removeItem(state, itemId);
+    const rotatedGrid = { w: placement.h, h: placement.w, rotatable: true };
+    const token = {
+      id: itemId,
+      grid: rotatedGrid,
+      stack: placement.stack ?? getItemStack(item),
+      stackKey: placement.stackKey ?? item.name
+    };
+    const placed = placeItem(removed, token, placement.x, placement.y, false);
+    if (!placed) {
+      ui.notifications?.warn(this._localize('ARPGINV.App.CannotRotate', 'No hay espacio para rotar este item.'));
+      playInventorySound('invalid');
+      return false;
+    }
+    placed.placements[itemId].rotated = !placement.rotated;
+    // normalize stored w/h to effective dims consistent with rotated flag=false in engine
+    placed.placements[itemId].w = rotatedGrid.w;
+    placed.placements[itemId].h = rotatedGrid.h;
+
+    if (loc.kind === 'main') inv.placements = placed.placements;
+    else zone.placements = placed.placements;
+    if (!(await this._saveInventory(inv))) return false;
+    playInventorySound('place');
+    this.render(true);
+    return true;
   }
 
   async _deleteContextItem(itemId?: string) {
@@ -1503,7 +1580,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         stack: this._zoneStack(item, zone),
         stackKey: item.name
       };
-      const placed = placeOrStack(working, token, cell.x, cell.y);
+      const placed = placeOrStack(working, token, cell.x, cell.y, this.dragRotated);
       const swap = placed ? null : this._bagSwap(
         state, zone, this.dragItemId, itemIdAt(working, cell.x, cell.y), gridDims, token.stack
       );
@@ -1572,14 +1649,31 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _beginDrag(ev: DragEvent, itemId: string, source: any) {
     if (!this.editable) return;
     this.dragItemId = itemId;
-    this.dragRotated = false;
     this.dragSource = source;
     this.dragSplit = ev.shiftKey ? 'half' : ((ev.ctrlKey || ev.metaKey) ? 'one' : null);
     this._lastMouse = { x: ev.clientX, y: ev.clientY };
+    // Preserve current rotation for items already placed in a grid zone.
+    this.dragRotated = false;
+    try {
+      const inv = getActorInventory(this.actor);
+      const loc = source?.kind === 'main' || source?.kind === 'container'
+        ? source
+        : findItemLocation(inv, itemId);
+      if (loc?.kind === 'main' || loc?.kind === 'container') {
+        const zone = loc.kind === 'main' ? inv : inv.containers?.find((c: any) => String(c.id) === String(loc.zoneId));
+        const p = zone?.placements?.[itemId];
+        const item = this.actor?.items?.get?.(itemId);
+        if (p && item && getItemGrid(item).rotatable) {
+          this.dragRotated = p.rotated === true;
+        }
+      }
+    } catch (_e) {}
     ev.dataTransfer?.setData('text/plain', itemId);
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
     const target = ev.currentTarget as HTMLElement | null;
     target?.classList.add('dragging');
+    // Ensure app can receive key events during native drag.
+    try { (this.element as HTMLElement | null)?.focus?.(); } catch (_e) {}
     this._attachDragRotateListener();
     target?.addEventListener('dragend', () => this._endDrag(), { once: true });
   }
@@ -1739,7 +1833,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       placements = swapped.placements;
     } else {
       const working = removeItem(state, draggedId);
-      const res = placeOrStack(working, token, x, y);
+      const res = placeOrStack(working, token, x, y, this.dragRotated);
       if (!res) {
         ui.notifications?.warn('Cannot place item here');
         playInventorySound('invalid');
@@ -1749,14 +1843,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       consumed = res.consumed;
       partial = res.partial === true;
       targetId = res.targetId;
-      if (!consumed && placements[draggedId]) {
-        placements[draggedId] = normalizePlacement(
-          { ...placements[draggedId], rotated: this.dragRotated },
-          gridDims,
-          zone.capacity.cols,
-          zone.capacity.rows
-        );
-      }
     }
     if (zoneId === 'main') inv.placements = placements;
     else zone.placements = placements;

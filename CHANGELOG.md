@@ -10,10 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
-## [0.10.7] - 2026-12-01
+## [0.10.8] - 2026-12-02
 
 ### Fixed
 - Item rotation while dragging: pressing `R` now reliably rotates rotatable items during a native drag. The drag key listener is attached on dragstart with capture, mouse position is tracked from dragstart, and the active grid preview is refreshed immediately on rotation.
+- Added a right-click context menu option **Rotar** for grid items (main/container) so users can rotate without relying on drag keybind focus.
+- Rotated items now keep their rotated dimensions when dragged/moved again; drag preview/place uses the rotated state consistently.
 
 ## [0.10.6] - 2026-12-01
 
