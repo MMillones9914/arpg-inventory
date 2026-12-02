@@ -1088,23 +1088,25 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const state = this._buildEngineState(zone);
     if (!state.placements[itemId]) return false;
     const removed = removeItem(state, itemId);
-    const rotatedGrid = { w: placement.h, h: placement.w, rotatable: true };
+    const nextRotated = !placement.rotated;
     const token = {
       id: itemId,
-      grid: rotatedGrid,
+      grid,
       stack: placement.stack ?? getItemStack(item),
       stackKey: placement.stackKey ?? item.name
     };
-    const placed = placeItem(removed, token, placement.x, placement.y, false);
+    // First try the current cell; if the rotated footprint does not fit,
+    // automatically search this zone for the first free position.
+    let placed = placeItem(removed, token, placement.x, placement.y, nextRotated);
+    if (!placed) {
+      const spot = findFirstAvailable(removed, grid, nextRotated);
+      if (spot) placed = placeItem(removed, token, spot.x, spot.y, nextRotated);
+    }
     if (!placed) {
       ui.notifications?.warn(this._localize('ARPGINV.App.CannotRotate', 'No hay espacio para rotar este item.'));
       playInventorySound('invalid');
       return false;
     }
-    placed.placements[itemId].rotated = !placement.rotated;
-    // normalize stored w/h to effective dims consistent with rotated flag=false in engine
-    placed.placements[itemId].w = rotatedGrid.w;
-    placed.placements[itemId].h = rotatedGrid.h;
 
     if (loc.kind === 'main') inv.placements = placed.placements;
     else zone.placements = placed.placements;

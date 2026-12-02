@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.10] - 2026-12-02
+
+### Changed
+- Rotating an item now automatically searches the current inventory zone for the first free position when the rotated footprint does not fit in its current cell. If no space exists anywhere in that zone, it shows the existing warning instead.
+
 ## [0.10.9] - 2026-12-02
 
 ### Fixed

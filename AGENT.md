@@ -207,4 +207,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.9 (rotación persistente al mover, menú contextual Rotar, drop externo al grid, toggle mandoble y fixes de layout/render)._
+_Última actualización: 0.10.10 (rotación persistente + auto-búsqueda de hueco al rotar, menú contextual Rotar, drop externo al grid, toggle mandoble y fixes de layout/render)._

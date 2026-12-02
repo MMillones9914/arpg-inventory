@@ -53,6 +53,18 @@ describe('grid-engine', () => {
     expect(spot).toEqual({ x: 1, y: 0 });
   });
 
+  it('finds first available using rotated dimensions', () => {
+    const grid = { w: 2, h: 3, rotatable: true };
+    const blocker = { w: 1, h: 1, rotatable: true };
+    const state = placeItem(
+      createGridState(3, 3),
+      { id: 'blocker', grid: blocker, stack: { current: 1, max: 1 } },
+      0,
+      0
+    );
+    expect(findFirstAvailable(state, grid, true)).toEqual({ x: 0, y: 1 });
+  });
+
   it('stacks items', () => {
     const state = createGridState(5, 5);
     const grid = { w: 1, h: 1, rotatable: true };
