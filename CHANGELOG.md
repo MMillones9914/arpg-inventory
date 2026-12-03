@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.23] - 2026-12-03
+
+### Fixed
+- Fixed trash-to-inventory moves: trash is sticky only when no real grid placement exists; real-zone placements win and cross-zone moves become unplaced in the target zone so auto-place can reassign a valid cell.
+
 ## [0.10.22] - 2026-12-03
 
 ### Fixed

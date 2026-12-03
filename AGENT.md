@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.22 (fix retorno confiable desde papelera, dock de papelera, purge/confirmación, legibilidad ARPG Propiedades en dark, ventana no redimensionable, fondo claro más visible, fix aplicación de tema/fondos en root, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._
+_Última actualización: 0.10.23 (fix definitivo retorno desde papelera a inventario, dock de papelera, purge/confirmación, legibilidad ARPG Propiedades en dark, ventana no redimensionable, fondo claro más visible, fix aplicación de tema/fondos en root, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._
