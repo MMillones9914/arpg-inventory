@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.22] - 2026-12-03
+
+### Fixed
+- Returning items from the trash to the main inventory now works reliably (including when dragging back) and restores placement safely if there is no space.
+
 ## [0.10.21] - 2026-12-03
 
 ### Fixed
