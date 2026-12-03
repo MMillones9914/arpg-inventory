@@ -2202,41 +2202,47 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   /** Return a trashed item to the first free cell in the main inventory. */
   async _returnTrashItemToInventory(itemId: string) {
     if (!this.editable || !itemId) return false;
-    const inv = getActorInventory(this.actor);
-    const id = String(itemId);
-    if (!inv.trash?.placements?.[id]) return false;
-    const item = this.actor?.items?.get?.(id);
-    if (!item) return false;
+    return withInventoryBatch(async () => {
+      const inv = getActorInventory(this.actor);
+      const id = String(itemId);
+      if (!inv.trash?.placements?.[id]) return false;
+      const item = this.actor?.items?.get?.(id);
+      if (!item) return false;
 
-    removeItemFromInventory(inv, id);
-    const zone = getInventoryZone(inv, 'main');
-    if (!zone) return false;
-    const grid = this._effectiveGrid(item, false);
-    const state = this._buildEngineState(zone);
-    const spot = findFirstAvailable(state, grid, false);
-    if (!spot) {
-      // Put it back in trash if no space.
-      inv.trash.placements[id] = inv.trash.placements[id] ?? null;
-      ui.notifications?.warn('No free space in the main inventory');
-      playInventorySound('invalid');
-      return false;
-    }
-    const token = { id, grid, stack: getItemStack(item), stackKey: item.name };
-    const placed = placeItem(state, token, spot.x, spot.y, false);
-    if (!placed) {
-      inv.trash.placements[id] = inv.trash.placements[id] ?? null;
-      return false;
-    }
-    zone.placements = placed.placements;
-    if (!(await this._saveInventory(inv))) return false;
-    const updates = new Map<string, any>();
-    this._syncItemPlacement(item, 'main', updates);
-    await flushItemUpdates(this.actor, updates);
-    playInventorySound('place');
-    this._endDrag();
-    this.render(true);
-    this.trashApp?.render?.(true);
-    return true;
+      const placement = inv.trash.placements[id];
+      removeItemFromInventory(inv, id);
+      const zone = getInventoryZone(inv, 'main');
+      if (!zone) {
+        inv.trash.placements[id] = placement ?? null;
+        return false;
+      }
+      const grid = this._effectiveGrid(item, false);
+      const state = this._buildEngineState(zone);
+      const spot = findFirstAvailable(state, grid, false);
+      if (!spot) {
+        // Put it back in trash if no space.
+        inv.trash.placements[id] = placement ?? null;
+        ui.notifications?.warn('No free space in the main inventory');
+        playInventorySound('invalid');
+        return false;
+      }
+      const token = { id, grid, stack: getItemStack(item), stackKey: item.name };
+      const placed = placeItem(state, token, spot.x, spot.y, false);
+      if (!placed) {
+        inv.trash.placements[id] = placement ?? null;
+        return false;
+      }
+      zone.placements = placed.placements;
+      if (!(await this._saveInventory(inv))) return false;
+      const updates = new Map<string, any>();
+      this._syncItemPlacement(item, 'main', updates);
+      await flushItemUpdates(this.actor, updates);
+      playInventorySound('place');
+      this._endDrag();
+      this.render(true);
+      this.trashApp?.render?.(true);
+      return true;
+    });
   }
 
   async _onRender(context: any, options: any) {

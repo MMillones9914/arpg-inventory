@@ -214,9 +214,25 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     grid.addEventListener('drop', async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      const draggedId = this.inventoryApp?.dragItemId;
-      if (!draggedId) return;
-      const rect = grid.querySelector('.arpginv-cell')?.getBoundingClientRect();
+
+      // Resolve dragged id robustly: internal state, then dataTransfer.
+      let draggedId = String(this.inventoryApp?.dragItemId ?? '').trim();
+      if (!draggedId) {
+        const raw = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            draggedId = String(parsed?.id ?? parsed?._id ?? parsed?.data?._id ?? '').trim();
+          } catch (_e) {
+            // plain id string
+            if (!raw.includes('{') && !raw.includes('/')) draggedId = raw;
+          }
+        }
+      }
+      if (!draggedId || !this.actor?.items?.get?.(draggedId)) return;
+
+      const firstCell = grid.querySelector('.arpginv-cell') as HTMLElement | null;
+      const rect = firstCell?.getBoundingClientRect();
       if (!rect) return;
       const cell = pointToCell({
         left: rect.left, top: rect.top,

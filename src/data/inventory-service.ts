@@ -121,6 +121,14 @@ function enforceFoundryPlacement(actor: any, inv: any, itemIds: string[]) {
     }
 
     if (item?.system?.equipped === true) {
+      // If the item is already in trash, the trash staging action wins over a
+      // stale Foundry equipped flag (app syncs equipped=false asynchronously).
+      if (inv.trash?.placements?.[id]) {
+        const kept = inv.trash.placements[id];
+        removeItemFromInventory(inv, id);
+        inv.trash.placements[id] = kept;
+        continue;
+      }
       // A slot chosen in our UI wins; otherwise infer one from the dnd5e item.
       const currentSlot = EQUIPMENT_SLOTS.find((slot) => inv.equipment?.[slot.id] === id)?.id ?? null;
       const slots = usesTwoHands(item)

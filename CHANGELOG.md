@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.24] - 2026-12-03
+
+### Fixed
+- Trash staging now wins over a stale `system.equipped` flag during inventory normalization, so items stay in the trash instead of bouncing back to equipment slots.
+- Drop into trash resolves the dragged id from internal state or `dataTransfer`; returning from trash runs in a write batch and restores the trash placement if the main inventory has no space.
+
 ## [0.10.23] - 2026-12-03
 
 ### Fixed
