@@ -74,7 +74,7 @@
     "Trash": {
       "Title": "Trash",
       "Toggle": "Open trash",
-      "Hint": "Drop items here to stage them for deletion.",
+      "Hint": "Drop items here to stage them. Double-click to return them to your inventory.",
       "DeleteBtn": "Delete all items in trash",
       "DeleteTitle": "Delete trashed items",
       "DeleteContent": "Delete all {count} item(s) in the trash? This cannot be undone.",

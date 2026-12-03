@@ -196,6 +196,31 @@ describe('grid-model', () => {
     expect(findItemLocation(inv, 'a')).toBeNull();
   });
 
+  it('normalizes a fixed 6x6 trash zone and prunes stale trashed ids', () => {
+    const inv = normalizeActorInventory({
+      version: 6,
+      capacity: { mode: 'manual', cols: 2, rows: 2, maxWeight: 10 },
+      placements: {},
+      equipment: {},
+      containers: [],
+      trash: {
+        placements: {
+          a: { x: 0, y: 0, w: 1, h: 1 },
+          gone: { x: 1, y: 1, w: 1, h: 1 }
+        }
+      }
+    }, ['a']);
+
+    expect(getInventoryZone(inv, 'trash')).toBe(inv.trash);
+    expect(inv.trash.capacity.cols).toBe(6);
+    expect(inv.trash.capacity.rows).toBe(6);
+    expect(inv.trash.placements.a).toBeTruthy();
+    expect(inv.trash.placements.gone).toBeUndefined();
+    expect(findItemLocation(inv, 'a')).toEqual({ kind: 'trash', zoneId: 'trash' });
+    expect(removeItemFromInventory(inv, 'a')).toBe(true);
+    expect(findItemLocation(inv, 'a')).toBeNull();
+  });
+
   it('parses the WxH dimensions field', () => {
     expect(parseItemDimensions('2x4')).toEqual({ w: 2, h: 4 });
     expect(parseItemDimensions(' 3 × 1 ')).toEqual({ w: 3, h: 1 });

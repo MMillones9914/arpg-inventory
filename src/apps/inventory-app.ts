@@ -1875,7 +1875,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         if (doc?.documentName === 'Item') return doc;
       } catch (_e) {}
     }
-    const id = data.id ?? data._id ?? data.data?._id;
+    const id = data.id ?? data._id ?? data.data?._id
+      ?? (data.type === 'plain' ? data.value : null);
     if (id && this.actor?.items?.get?.(String(id))) return this.actor.items.get(String(id));
     return null;
   }
@@ -2161,12 +2162,29 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _dockTrash() {
     const app: any = this.trashApp;
     if (!app?.rendered) return;
-    try {
-      const pos = (this as any).position ?? {};
-      const left = Number(pos.left ?? 0) + Number(pos.width ?? 710) + 8;
-      const top = Number(pos.top ?? 0);
-      app.setPosition({ __arpgDock: true, left, top });
-    } catch (e) { /* ignore */ }
+    const place = () => {
+      if (!app.rendered) return;
+      const invEl = ((this.element as HTMLElement | null)?.closest?.('.window-app, .application')
+        ?? (this.element as HTMLElement | null)) as HTMLElement | null;
+      if (!invEl) return;
+      const rect = invEl.getBoundingClientRect();
+      const trashRect = (app.element as HTMLElement | null)?.getBoundingClientRect?.();
+      const width = 260;
+      let left = rect.right + 8;
+      if (left + width > window.innerWidth - 4) left = rect.left - width - 8;
+      if (left < 4) left = Math.max(4, window.innerWidth - width - 4);
+      const maxTop = Math.max(0, window.innerHeight - Math.max(80, trashRect?.height ?? 300));
+      const top = Math.max(0, Math.min(rect.top, maxTop));
+      app.__arpgDocking = true;
+      try {
+        app.setPosition({ left, top, width });
+      } catch (e) { /* ignore */ }
+      finally {
+        app.__arpgDocking = false;
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(place);
+    else place();
   }
 
   setPosition(position: any = {}) {
@@ -2179,6 +2197,14 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this.dragItemId = itemId;
     if (!this.dragSource) this.dragSource = { kind: 'main', zoneId: 'main' };
     return this._placeDraggedInZone(zoneId, x, y);
+  }
+
+  /** Return a trashed item to the first free cell in the main inventory. */
+  async _returnTrashItemToInventory(itemId: string) {
+    if (!this.editable || !itemId) return false;
+    const inv = getActorInventory(this.actor);
+    if (!inv.trash?.placements?.[itemId]) return false;
+    return this._moveItemToZone(String(itemId), 'main');
   }
 
   async _onRender(context: any, options: any) {

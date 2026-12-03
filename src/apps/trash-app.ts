@@ -126,7 +126,10 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     header.className = 'arpg-trash__header';
     const hint = document.createElement('div');
     hint.className = 'arpg-trash__hint';
-    hint.textContent = this._localize('ARPGINV.Trash.Hint', 'Drop items here to stage them for deletion.');
+    hint.textContent = this._localize(
+      'ARPGINV.Trash.Hint',
+      'Drop items here to stage them. Double-click to return them to your inventory.'
+    );
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'arpg-trash__delete';
@@ -190,10 +193,20 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
         this.inventoryApp.dragItemId = item.id;
         this.inventoryApp.dragSource = { kind: 'trash', zoneId: TRASH_ZONE_ID };
         this.inventoryApp.dragRotated = !!p.rotated;
-        ev.dataTransfer?.setData('text/plain', item.id);
+        this.inventoryApp.dragSplit = null;
+        // Provide a resolvable payload too: if the drag ends before the target
+        // drop handler reads dragItemId, the inventory can still find the item.
+        ev.dataTransfer?.setData('text/plain', JSON.stringify({
+          id: String(item.id), uuid: item.uuid, fromTrash: true
+        }));
         if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
       });
       el.addEventListener('dragend', () => this.inventoryApp._endDrag?.());
+      el.addEventListener('dblclick', async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        await this.inventoryApp._returnTrashItemToInventory?.(String(item.id));
+      });
       grid.appendChild(el);
     }
 
@@ -234,8 +247,28 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
   }
 
   setPosition(position: any = {}) {
-    // Keep it docked/immovable by ignoring user moves unless forced by inventory.
-    if (!position.__arpgDock) return (this as any).position;
+    // Ignore Foundry's regular drag positioning; only the inventory dock pass
+    // may move this window.
+    if (!(this as any).__arpgDocking) return (this as any).position;
     return super.setPosition(position);
+  }
+
+  async _onRender(context: any, options: any) {
+    const proto: any = Object.getPrototypeOf(Object.getPrototypeOf(this));
+    if (proto?._onRender) await proto._onRender.call(this, context, options);
+    this.inventoryApp?._dockTrash?.();
+
+    // Block header dragging without disabling the close button.
+    const header = (this.element as HTMLElement | null)?.querySelector('.window-header') as HTMLElement | null;
+    if (header && !(this as any).__arpgHeaderPatched) {
+      (this as any).__arpgHeaderPatched = true;
+      const block = (ev: Event) => {
+        if ((ev.target as HTMLElement | null)?.closest('button')) return;
+        ev.stopPropagation();
+      };
+      header.addEventListener('pointerdown', block, true);
+      header.addEventListener('mousedown', block, true);
+      header.addEventListener('touchstart', block, true);
+    }
   }
 }

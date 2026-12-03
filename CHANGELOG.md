@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.21] - 2026-12-03
+
+### Fixed
+- Trash window now docks to the actual inventory window rectangle (not the Foundry viewport) and follows it when moved; header dragging is blocked.
+- Trashed items can be returned to the inventory again: dragging back works with a resolvable payload, and double-click returns the item to the first free main cell.
+
 ## [0.10.20] - 2026-12-02
 
 ### Added
