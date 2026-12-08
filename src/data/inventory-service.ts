@@ -108,6 +108,13 @@ function enforceFoundryPlacement(actor: any, inv: any, itemIds: string[]) {
       return null;
     })();
     if (setLocation) {
+      // Trash staging wins over stale weapon-set/equipped refs.
+      if (inv.trash?.placements?.[id]) {
+        const kept = inv.trash.placements[id];
+        removeItemFromInventory(inv, id);
+        inv.trash.placements[id] = kept;
+        continue;
+      }
       const active = inv.weaponSets?.active;
       removeItemFromInventory(inv, id);
       inv.weaponSets.sets[setLocation.setId][setLocation.slot] = id;

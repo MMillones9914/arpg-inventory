@@ -210,39 +210,77 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
       grid.appendChild(el);
     }
 
-    grid.addEventListener('dragover', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
-    grid.addEventListener('drop', async (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-
-      // Resolve dragged id robustly: internal state, then dataTransfer.
-      let draggedId = String(this.inventoryApp?.dragItemId ?? '').trim();
-      if (!draggedId) {
-        const raw = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
-        if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            draggedId = String(parsed?.id ?? parsed?._id ?? parsed?.data?._id ?? '').trim();
-          } catch (_e) {
-            // plain id string
-            if (!raw.includes('{') && !raw.includes('/')) draggedId = raw;
-          }
+    const resolveDraggedId = (ev: DragEvent): string => {
+      let id = String(this.inventoryApp?.dragItemId ?? '').trim();
+      if (id && this.actor?.items?.get?.(id)) return id;
+      const raw = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
+      if (!raw) return '';
+      try {
+        const parsed = JSON.parse(raw);
+        const candidate = String(parsed?.id ?? parsed?._id ?? parsed?.data?._id ?? '').trim();
+        if (candidate && this.actor?.items?.get?.(candidate)) return candidate;
+        // Foundry UUID payload
+        const uuid = String(parsed?.uuid ?? '').trim();
+        if (uuid) {
+          const parts = uuid.split('.');
+          const last = parts[parts.length - 1] ?? '';
+          if (last && this.actor?.items?.get?.(last)) return last;
+        }
+      } catch (_e) {
+        // plain id / uuid string
+        if (!raw.includes('{')) {
+          if (this.actor?.items?.get?.(raw)) return raw;
+          const parts = raw.split('.');
+          const last = parts[parts.length - 1] ?? '';
+          if (last && this.actor?.items?.get?.(last)) return last;
         }
       }
-      if (!draggedId || !this.actor?.items?.get?.(draggedId)) return;
+      return '';
+    };
 
-      const firstCell = grid.querySelector('.arpginv-cell') as HTMLElement | null;
-      const rect = firstCell?.getBoundingClientRect();
-      if (!rect) return;
-      const cell = pointToCell({
-        left: rect.left, top: rect.top,
-        stepX: rect.width + 2, stepY: rect.height + 2,
+    const resolveCell = (ev: DragEvent) => {
+      const cells = [...grid.querySelectorAll('.arpginv-cell')] as HTMLElement[];
+      if (!cells.length) return { x: 0, y: 0 };
+      const first = cells[0].getBoundingClientRect();
+      const nextX = (cells[1]?.getBoundingClientRect?.());
+      const nextY = (cells[zone.capacity.cols]?.getBoundingClientRect?.());
+      const stepX = nextX ? (nextX.left - first.left) : (first.width + 2);
+      const stepY = nextY ? (nextY.top - first.top) : (first.height + 2);
+      const p = pointToCell({
+        left: first.left, top: first.top,
+        stepX: stepX || (first.width + 2),
+        stepY: stepY || (first.height + 2),
         cols: zone.capacity.cols, rows: zone.capacity.rows
       }, ev.clientX, ev.clientY);
-      if (!cell) return;
-      await this.inventoryApp._dropItemToZone?.(draggedId, TRASH_ZONE_ID, cell.x, cell.y);
+      if (p) return p;
+      // Clamp to nearest cell when dropped on padding/gap/border.
+      const x = Math.min(zone.capacity.cols - 1, Math.max(0, Math.floor((ev.clientX - first.left) / (stepX || (first.width + 2)))));
+      const y = Math.min(zone.capacity.rows - 1, Math.max(0, Math.floor((ev.clientY - first.top) / (stepY || (first.height + 2)))));
+      return { x, y };
+    };
+
+    const handleDrop = async (ev: DragEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const draggedId = resolveDraggedId(ev);
+      if (!draggedId) {
+        warn('Trash drop ignored: could not resolve dragged item id');
+        return;
+      }
+      const cell = resolveCell(ev);
+      const ok = await this.inventoryApp._dropItemToZone?.(draggedId, TRASH_ZONE_ID, cell.x, cell.y);
+      if (!ok) {
+        // Fallback: try first free cell (handles stale source/rotation edge cases).
+        const ok2 = await this.inventoryApp._returnItemToZone?.(draggedId, TRASH_ZONE_ID);
+        if (!ok2) ui.notifications?.warn(this._localize('ARPGINV.Trash.DropFailed', 'Could not move item to trash.'));
+      }
       this.render(true);
-    });
+    };
+
+    grid.addEventListener('dragover', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    grid.addEventListener('drop', handleDrop);
+    root.addEventListener('dragover', (ev) => { ev.preventDefault(); });
+    root.addEventListener('drop', handleDrop);
 
     root.append(header, grid);
     return root;

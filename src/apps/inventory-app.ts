@@ -2042,41 +2042,54 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   /** Move an item to the first free cell of a zone (drop on tab, Enter key). */
   async _moveItemToZone(itemId: string, zoneId: string) {
     if (!this.editable) return false;
-    const def = this._zoneDefs().find((zone) => zone.id === zoneId);
-    if (!def) return false;
-    if (!def.available) {
-      this._warnUnavailableContainer(def);
-      return false;
-    }
-    const item = this.actor?.items?.get?.(itemId);
-    if (!item || !isInventoryItem(item)) return false;
+    return withInventoryBatch(async () => {
+      const def = this._zoneDefs().find((zone) => zone.id === zoneId);
+      if (!def) return false;
+      if (!def.available) {
+        this._warnUnavailableContainer(def);
+        return false;
+      }
+      const item = this.actor?.items?.get?.(itemId);
+      if (!item || !isInventoryItem(item)) return false;
 
-    const inv = getActorInventory(this.actor);
-    removeItemFromInventory(inv, itemId);
-    const zone = getInventoryZone(inv, zoneId);
-    if (!zone) return false;
-    const grid = this._effectiveGrid(item, false);
-    const state = this._buildEngineState(zone);
-    const spot = findFirstAvailable(state, grid, false);
-    if (!spot) {
-      ui.notifications?.warn('No free space in this container');
-      playInventorySound('invalid');
-      return false;
-    }
-    const token = { id: itemId, grid, stack: getItemStack(item), stackKey: item.name };
-    const placed = placeItem(state, token, spot.x, spot.y, false);
-    if (!placed) return false;
-    const targetZone = getInventoryZone(inv, zoneId);
-    if (targetZone) targetZone.placements = placed.placements;
-    if (!(await this._saveInventory(inv))) return false;
-    const updates = new Map<string, any>();
-    this._syncItemPlacement(item, zoneId, updates);
-    await flushItemUpdates(this.actor, updates);
-    playInventorySound('place');
-    this._endDrag();
-    this.render(true);
-    this.trashApp?.render?.(true);
-    return true;
+      const inv = getActorInventory(this.actor);
+      const originalLoc = findItemLocation(inv, String(itemId));
+      const originalZone = originalLoc ? getInventoryZone(inv, String(originalLoc.zoneId ?? (originalLoc.kind === 'main' ? 'main' : originalLoc.kind === 'trash' ? 'trash' : ''))) : null;
+      const originalPlacement = originalZone?.placements?.[String(itemId)] ?? null;
+
+      removeItemFromInventory(inv, String(itemId));
+      const zone = getInventoryZone(inv, zoneId);
+      if (!zone) {
+        if (originalZone) originalZone.placements[String(itemId)] = originalPlacement;
+        return false;
+      }
+      const grid = this._effectiveGrid(item, false);
+      const state = this._buildEngineState(zone);
+      const spot = findFirstAvailable(state, grid, false);
+      if (!spot) {
+        if (originalZone) originalZone.placements[String(itemId)] = originalPlacement;
+        ui.notifications?.warn('No free space in this container');
+        playInventorySound('invalid');
+        return false;
+      }
+      const token = { id: String(itemId), grid, stack: getItemStack(item), stackKey: item.name };
+      const placed = placeItem(state, token, spot.x, spot.y, false);
+      if (!placed) {
+        if (originalZone) originalZone.placements[String(itemId)] = originalPlacement;
+        return false;
+      }
+      const targetZone = getInventoryZone(inv, zoneId);
+      if (targetZone) targetZone.placements = placed.placements;
+      if (!(await this._saveInventory(inv))) return false;
+      const updates = new Map<string, any>();
+      this._syncItemPlacement(item, zoneId, updates);
+      await flushItemUpdates(this.actor, updates);
+      playInventorySound('place');
+      this._endDrag();
+      this.render(true);
+      this.trashApp?.render?.(true);
+      return true;
+    });
   }
 
   /** Move the dragged item to the first free cell of a zone (drop on tab). */
@@ -2201,48 +2214,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   /** Return a trashed item to the first free cell in the main inventory. */
   async _returnTrashItemToInventory(itemId: string) {
-    if (!this.editable || !itemId) return false;
-    return withInventoryBatch(async () => {
-      const inv = getActorInventory(this.actor);
-      const id = String(itemId);
-      if (!inv.trash?.placements?.[id]) return false;
-      const item = this.actor?.items?.get?.(id);
-      if (!item) return false;
+    return this._moveItemToZone(String(itemId), 'main');
+  }
 
-      const placement = inv.trash.placements[id];
-      removeItemFromInventory(inv, id);
-      const zone = getInventoryZone(inv, 'main');
-      if (!zone) {
-        inv.trash.placements[id] = placement ?? null;
-        return false;
-      }
-      const grid = this._effectiveGrid(item, false);
-      const state = this._buildEngineState(zone);
-      const spot = findFirstAvailable(state, grid, false);
-      if (!spot) {
-        // Put it back in trash if no space.
-        inv.trash.placements[id] = placement ?? null;
-        ui.notifications?.warn('No free space in the main inventory');
-        playInventorySound('invalid');
-        return false;
-      }
-      const token = { id, grid, stack: getItemStack(item), stackKey: item.name };
-      const placed = placeItem(state, token, spot.x, spot.y, false);
-      if (!placed) {
-        inv.trash.placements[id] = placement ?? null;
-        return false;
-      }
-      zone.placements = placed.placements;
-      if (!(await this._saveInventory(inv))) return false;
-      const updates = new Map<string, any>();
-      this._syncItemPlacement(item, 'main', updates);
-      await flushItemUpdates(this.actor, updates);
-      playInventorySound('place');
-      this._endDrag();
-      this.render(true);
-      this.trashApp?.render?.(true);
-      return true;
-    });
+  /** Move item to first free cell of zone (used as safe fallback by trash drop). */
+  async _returnItemToZone(itemId: string, zoneId: string) {
+    return this._moveItemToZone(String(itemId), zoneId);
   }
 
   async _onRender(context: any, options: any) {

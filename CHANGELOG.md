@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.25] - 2026-12-08
+
+### Fixed
+- Dropping items into the trash now resolves the dragged item reliably (drag state or dataTransfer UUID/id), clamps to a valid trash cell, and falls back to first free trash slot when needed.
+- Trash staging also wins over stale weapon-set references during normalization (equipped weapons in active/inactive sets no longer bounce out of trash).
+- Moving items to trash/main is batched and restores the original placement on failure.
+
 ## [0.10.24] - 2026-12-03
 
 ### Fixed
