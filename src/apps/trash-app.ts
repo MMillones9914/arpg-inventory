@@ -436,40 +436,6 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     }
 
     root.append(header, grid);
-
-    // Bind drop directly on rendered nodes (most reliable).
-    const onDragOver = (ev: DragEvent) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-      grid.classList.add('drop-valid');
-    };
-    const onDrop = async (ev: DragEvent) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      grid.classList.remove('drop-valid');
-      const id = this._resolveDropId(ev);
-      if (!id) {
-        warn('Trash drop: could not resolve item id', {
-          plain: ev.dataTransfer?.getData('text/plain'),
-          json: ev.dataTransfer?.getData('application/json'),
-          shared: getCurrentDraggedItemId(),
-          appDragId: (this.inventoryApp as any)?.dragItemId,
-          lastDragId: (this.inventoryApp as any)?._lastDragItemId
-        });
-        ui.notifications?.warn(this._t('ARPGINV.Trash.DropFailed', 'No se pudo mover el item a la papelera.'));
-        return;
-      }
-      const cell = this._resolveDropCell(ev);
-      await this.moveItemToTrash(id, cell.x, cell.y);
-    };
-    root.addEventListener('dragenter', onDragOver);
-    root.addEventListener('dragover', onDragOver);
-    root.addEventListener('drop', onDrop);
-    grid.addEventListener('dragenter', onDragOver);
-    grid.addEventListener('dragover', onDragOver);
-    grid.addEventListener('drop', onDrop);
-
     return root;
   }
 
@@ -587,43 +553,52 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     const el = this.element as HTMLElement | null;
     if (!el) return;
 
-    // Capture-level fallback on the window element.
+    const doDrop = async (ev: DragEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      el.querySelector('.arpg-trash__grid')?.classList.remove('drop-valid');
+      const id = this._resolveDropId(ev);
+      if (!id) {
+        warn('Trash drop: could not resolve item id', {
+          plain: ev.dataTransfer?.getData('text/plain'),
+          json: ev.dataTransfer?.getData('application/json'),
+          types: Array.from(ev.dataTransfer?.types ?? []),
+          shared: getCurrentDraggedItemId(),
+          appDragId: (this.inventoryApp as any)?.dragItemId,
+          lastDragId: (this.inventoryApp as any)?._lastDragItemId
+        });
+        ui.notifications?.warn(this._t('ARPGINV.Trash.DropFailed', 'No se pudo mover el item a la papelera.'));
+        return;
+      }
+      const cell = this._resolveDropCell(ev);
+      await this.moveItemToTrash(id, cell.x, cell.y);
+    };
+    const onDragOver = (ev: DragEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+      el.querySelector('.arpg-trash__grid')?.classList.add('drop-valid');
+    };
+
+    // Bind on the full window element (capture) once.
     if (this._boundDropEl !== el) {
       this._boundDropEl = el;
-      const onDragOver = (ev: DragEvent) => {
-        ev.preventDefault();
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-        el.querySelector('.arpg-trash__grid')?.classList.add('drop-valid');
-      };
-      const onDrop = async (ev: DragEvent) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        el.querySelector('.arpg-trash__grid')?.classList.remove('drop-valid');
-        const id = this._resolveDropId(ev);
-        if (!id) {
-          warn('Trash drop: could not resolve item id (capture)', {
-            plain: ev.dataTransfer?.getData('text/plain'),
-            json: ev.dataTransfer?.getData('application/json'),
-            types: Array.from(ev.dataTransfer?.types ?? []),
-            shared: getCurrentDraggedItemId(),
-            appDragId: (this.inventoryApp as any)?.dragItemId,
-            lastDragId: (this.inventoryApp as any)?._lastDragItemId
-          });
-          ui.notifications?.warn(this._t('ARPGINV.Trash.DropFailed', 'No se pudo mover el item a la papelera.'));
-          return;
-        }
-        const cell = this._resolveDropCell(ev);
-        const ok = await this.moveItemToTrash(id, cell.x, cell.y);
-        if (!ok) warn('Trash drop: moveItemToTrash failed', { id, cell });
-      };
       el.addEventListener('dragenter', onDragOver, true);
       el.addEventListener('dragover', onDragOver, true);
-      el.addEventListener('drop', onDrop, true);
-      el.addEventListener('dragleave', (ev) => {
-        const next = ev.relatedTarget as Node | null;
-        if (next && el.contains(next)) return;
-        el.querySelector('.arpg-trash__grid')?.classList.remove('drop-valid');
-      }, true);
+      el.addEventListener('drop', doDrop as any, true);
+    }
+
+    // Also bind on current rendered inner nodes every render (they get replaced).
+    const root = el.querySelector('.arpg-trash__root') as HTMLElement | null;
+    const grid = el.querySelector('.arpg-trash__grid') as HTMLElement | null;
+    const content = el.querySelector('.window-content') as HTMLElement | null;
+    for (const node of [content, root, grid]) {
+      if (!node || (node as any).__trashDropBound) continue;
+      (node as any).__trashDropBound = true;
+      node.addEventListener('dragenter', onDragOver);
+      node.addEventListener('dragover', onDragOver);
+      node.addEventListener('drop', doDrop as any);
     }
 
     // Block header dragging (keep close button).

@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.31] - 2026-12-09
+
+### Fixed
+- Trash drop listeners are now attached on every render to the actual trash DOM nodes (root/grid/window-content) and also capture on the app element, preventing drops from being swallowed silently.
+- When a drop cannot resolve an item id, the trash window now logs details and shows a warning instead of failing silently.
+
 ## [0.10.30] - 2026-12-09
 
 ### Fixed
