@@ -87,7 +87,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Filtro de tipos: hechizos, rasgos, clases, subclases, especies, antecedentes y demás objetos no físicos quedan fuera del inventario (0.7.7)
 - [x] Organizador de inventario por categoría/tamaño/rareza con empaquetado best-fit y rotación automática; clic ordena la zona activa y Shift+clic todas; si no caben todos los objetos, no modifica nada (0.10.13)
 - [x] Fondos por tema (`background/white-background.jpg` claro, `background/dark-background.webp` oscuro) y legibilidad mejorada en buscador/filtros/shortcuts (0.10.14, fix empaquetado 0.10.15, fix aplicación CSS 0.10.16, ajuste escala 0.10.17, ventana fija y overlay claro 0.10.18, legibilidad ARPG Propiedades 0.10.19)
-- [x] Papelera temporal 6x6 dockeada al inventario, con eliminación confirmada y advertencia al cerrar (0.10.20, fixes dock/retorno 0.10.21, retorno estable 0.10.22, fix sticky trash 0.10.23, trash vs equipped stale 0.10.24, drop trash robusto/weapon-set stale 0.10.25)
+- [x] Papelera temporal 6x6 dockeada al inventario, con eliminación confirmada y advertencia al cerrar (0.10.20, fixes dock/retorno 0.10.21, retorno estable 0.10.22, fix sticky trash 0.10.23, trash vs equipped stale 0.10.24, drop trash robusto/weapon-set stale 0.10.25, ruta dedicada move-to-trash 0.10.26)
 
 ## M8 — Multiplayer, permissions & sync (0.8.0) ✅
 - [x] Permisos GM/Jugador: el GM edita cualquier actor, el jugador solo los suyos; observadores en solo lectura (0.8.0)

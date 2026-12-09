@@ -211,7 +211,7 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     }
 
     const resolveDraggedId = (ev: DragEvent): string => {
-      let id = String(this.inventoryApp?.dragItemId ?? '').trim();
+      let id = String(this.inventoryApp?.dragItemId ?? this.inventoryApp?._lastDragItemId ?? '').trim();
       if (id && this.actor?.items?.get?.(id)) return id;
       const raw = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
       if (!raw) return '';

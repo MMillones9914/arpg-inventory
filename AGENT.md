@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.25 (fix drop a papelera robusto + fallback, trash gana sobre weapon-set stale, dock/retorno papelera, purge/confirmación, legibilidad ARPG Propiedades en dark, ventana no redimensionable, fondo claro más visible, fix aplicación de tema/fondos en root, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._
+_Última actualización: 0.10.26 (fix real de drop a papelera con ruta dedicada, trash gana sobre stale equipped/weapon-set, dock/retorno papelera, purge/confirmación, legibilidad ARPG Propiedades en dark, ventana no redimensionable, fondo claro más visible, fix aplicación de tema/fondos en root, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._

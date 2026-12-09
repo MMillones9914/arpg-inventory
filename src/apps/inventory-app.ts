@@ -1807,6 +1807,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   }
 
   _endDrag() {
+    // Keep lastDragItemId briefly so cross-window drops (trash) can resolve
+    // even if dragend fires before drop.
+    this._lastDragItemId = this.dragItemId ?? this._lastDragItemId ?? null;
     this.dragItemId = null;
     this.dragRotated = false;
     this.dragSource = null;
@@ -1816,6 +1819,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const grid = this.element?.querySelector('.arpginv-grid') as HTMLElement | null;
     if (grid) this._clearDropHighlight(grid);
     this.element?.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
+    // Clear fallback after the drop event window.
+    setTimeout(() => {
+      if (!this.dragItemId) this._lastDragItemId = null;
+    }, 500);
   }
 
   async _dropExternalItem(ev: DragEvent, zoneId: string, x: number, y: number) {
@@ -2207,9 +2214,78 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   }
 
   async _dropItemToZone(itemId: string, zoneId: string, x: number, y: number) {
+    if (zoneId === 'trash') return this._moveItemToTrash(itemId, x, y);
     this.dragItemId = itemId;
     if (!this.dragSource) this.dragSource = { kind: 'main', zoneId: 'main' };
+    this.dragSplit = null;
     return this._placeDraggedInZone(zoneId, x, y);
+  }
+
+  /** Move an item into trash (staging zone). Deterministic, no drag state needed. */
+  async _moveItemToTrash(itemId: string, x?: number, y?: number) {
+    if (!this.editable) return false;
+    return withInventoryBatch(async () => {
+      const id = String(itemId ?? '').trim();
+      const item = this.actor?.items?.get?.(id);
+      if (!id || !item || !isInventoryItem(item)) {
+        warn('Trash move rejected: invalid item', { id });
+        return false;
+      }
+
+      const inv = getActorInventory(this.actor);
+      const trash = getInventoryZone(inv, 'trash');
+      if (!trash) {
+        warn('Trash move failed: trash zone missing');
+        return false;
+      }
+
+      const originalLoc = findItemLocation(inv, id);
+      const originalZone = originalLoc ? getInventoryZone(inv, String(originalLoc.zoneId ?? (originalLoc.kind === 'main' ? 'main' : originalLoc.kind === 'trash' ? 'trash' : ''))) : null;
+      const originalPlacement = originalZone?.placements?.[id]
+        ? { ...originalZone.placements[id] }
+        : (originalZone?.placements?.[id] ?? null);
+
+      // Remove from all zones/equipment/weapon sets.
+      removeItemFromInventory(inv, id);
+
+      const baseGrid = getItemGrid(item);
+      const stack = getItemStack(item);
+      const token = { id, grid: baseGrid, stack, stackKey: item.name ?? id };
+
+      let state = this._buildEngineState(trash);
+      let res: any = null;
+      const wantX = Number.isFinite(Number(x)) ? Math.max(0, Math.floor(Number(x))) : 0;
+      const wantY = Number.isFinite(Number(y)) ? Math.max(0, Math.floor(Number(y))) : 0;
+      // Try requested cell, then first free cell.
+      res = placeOrStack(state, token, wantX, wantY, false);
+      if (!res) {
+        const spot = findFirstAvailable(state, baseGrid, false);
+        if (spot) res = placeOrStack(state, token, spot.x, spot.y, false);
+      }
+      if (!res) {
+        // Restore original placement on failure.
+        if (originalZone) originalZone.placements[id] = originalPlacement;
+        ui.notifications?.warn(this._localize('ARPGINV.Trash.DropFailed', 'Could not move item to trash.'));
+        playInventorySound('invalid');
+        return false;
+      }
+
+      trash.placements = res.state.placements;
+      if (!(await this._saveInventory(inv))) {
+        return false;
+      }
+
+      const updates = new Map<string, any>();
+      this._syncItemPlacement(item, 'trash', updates);
+      // Also make sure equipped is cleared for trash-staged items.
+      this._syncItemEquipped?.(item, false, updates);
+      await flushItemUpdates(this.actor, updates);
+      playInventorySound('place');
+      this._endDrag();
+      this.render(true);
+      this.trashApp?.render?.(true);
+      return true;
+    });
   }
 
   /** Return a trashed item to the first free cell in the main inventory. */

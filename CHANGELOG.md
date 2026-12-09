@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.26] - 2026-12-09
+
+### Fixed
+- Trash drop is now handled by a dedicated, deterministic move-to-trash path (no fragile drag-state dependency), so items can actually be staged in the trash reliably.
+- Trash drop resolves ids from drag state, last drag id fallback, or dataTransfer UUID/id; it also clears equipped state when staging and restores original placement on failure.
+
 ## [0.10.25] - 2026-12-08
 
 ### Fixed
