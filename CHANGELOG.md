@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.30] - 2026-12-09
+
+### Fixed
+- Rebuilt trash drop wiring again: drop handlers are bound both on rendered trash nodes and on the trash window element (capture), with clear warn/notification when an ID cannot be resolved.
+- Drag payload now includes plain id + JSON (`id/uuid/type`) and shared drag-id fallback, improving cross-window drops into trash.
+
 ## [0.10.29] - 2026-12-09
 
 ### Fixed

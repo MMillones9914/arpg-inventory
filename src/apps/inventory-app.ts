@@ -1775,7 +1775,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         }
       }
     } catch (_e) {}
-    ev.dataTransfer?.setData('text/plain', itemId);
+    try {
+      const item = this.actor?.items?.get?.(itemId);
+      ev.dataTransfer?.setData('text/plain', itemId);
+      ev.dataTransfer?.setData('application/json', JSON.stringify({ type: 'Item', id: itemId, uuid: item?.uuid ?? undefined }));
+    } catch (_e) {
+      ev.dataTransfer?.setData('text/plain', itemId);
+    }
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
     const target = ev.currentTarget as HTMLElement | null;
     target?.classList.add('dragging');
