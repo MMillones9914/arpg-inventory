@@ -46,7 +46,7 @@ import { isInventoryItem } from '../data/inventory-items';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
-import { TrashApp } from './trash-app';
+import { TrashApp, setCurrentDraggedItemId } from './trash-app';
 import { withInventoryBatch } from '../utils/inventory-batch';
 import { deleteItems, flushItemUpdates, mergeItemUpdate } from '../utils/item-updates';
 import { pointToCell } from '../engine/grid-geometry';
@@ -1755,6 +1755,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!this.editable) return;
     this.dragItemId = itemId;
     this._lastDragItemId = itemId;
+    setCurrentDraggedItemId(itemId);
     this.dragSource = source;
     this.dragSplit = ev.shiftKey ? 'half' : ((ev.ctrlKey || ev.metaKey) ? 'one' : null);
     this._lastMouse = { x: ev.clientX, y: ev.clientY };
@@ -1811,6 +1812,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // Keep lastDragItemId briefly so cross-window drops (trash) can resolve
     // even if dragend fires before drop.
     this._lastDragItemId = this.dragItemId ?? this._lastDragItemId ?? null;
+    const keep = this._lastDragItemId;
     this.dragItemId = null;
     this.dragRotated = false;
     this.dragSource = null;
@@ -1823,6 +1825,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // Clear fallback after the drop event window.
     setTimeout(() => {
       if (!this.dragItemId) this._lastDragItemId = null;
+      if (keep && !this.dragItemId) setCurrentDraggedItemId(null);
     }, 500);
   }
 

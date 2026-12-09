@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.29] - 2026-12-09
+
+### Fixed
+- Rewrote trash again with a v14-safe, self-contained flow (no deprecated global `TextEditor`/`Dialog` usage). Drag/drop uses shared drag id + dataTransfer parsing; move/return/purge are handled inside the trash module with save-conflict retry.
+
 ## [0.10.28] - 2026-12-09
 
 ### Fixed
