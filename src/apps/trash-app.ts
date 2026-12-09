@@ -50,6 +50,8 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
   actor: any;
   inventoryApp: InventoryApp;
   _boundDropEl: HTMLElement | null = null;
+  _docDragOver: ((ev: DragEvent) => void) | null = null;
+  _docDrop: ((ev: DragEvent) => void) | null = null;
 
   constructor(options: any = {}) {
     super(options);
@@ -531,15 +533,6 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     root.replaceChildren(element);
   }
 
-  async close(options: any = {}) {
-    if (!options.force && this.hasItems()) {
-      const ok = await this.confirmCloseIfNeeded();
-      if (!ok) return this;
-      return super.close({ ...options, force: true });
-    }
-    return super.close(options);
-  }
-
   setPosition(position: any = {}) {
     if (!(this as any).__arpgDocking) return (this as any).position;
     return super.setPosition(position);
@@ -553,10 +546,15 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     const el = this.element as HTMLElement | null;
     if (!el) return;
 
+    const pointInside = (ev: DragEvent) => {
+      const r = el.getBoundingClientRect();
+      return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    };
+
     const doDrop = async (ev: DragEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
-      ev.stopImmediatePropagation();
+      (ev as any).stopImmediatePropagation?.();
       el.querySelector('.arpg-trash__grid')?.classList.remove('drop-valid');
       const id = this._resolveDropId(ev);
       if (!id) {
@@ -601,6 +599,22 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
       node.addEventListener('drop', doDrop as any);
     }
 
+    // Document-level capture fallback: catches drops even if another window/layer
+    // intercepts bubbling. Only acts when pointer is over this trash window.
+    if (!this._docDrop) {
+      this._docDragOver = (ev: DragEvent) => {
+        if (!this.rendered || !pointInside(ev)) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+      };
+      this._docDrop = (ev: DragEvent) => {
+        if (!this.rendered || !pointInside(ev)) return;
+        void doDrop(ev);
+      };
+      document.addEventListener('dragover', this._docDragOver, true);
+      document.addEventListener('drop', this._docDrop, true);
+    }
+
     // Block header dragging (keep close button).
     const header = el.querySelector('.window-header') as HTMLElement | null;
     if (header && !(header as any).__arpgHeaderPatched) {
@@ -613,5 +627,18 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
       header.addEventListener('mousedown', block, true);
       header.addEventListener('touchstart', block, true);
     }
+  }
+
+  async close(options: any = {}) {
+    if (this._docDragOver) document.removeEventListener('dragover', this._docDragOver, true);
+    if (this._docDrop) document.removeEventListener('drop', this._docDrop, true);
+    this._docDragOver = null;
+    this._docDrop = null;
+    if (!options.force && this.hasItems()) {
+      const ok = await this.confirmCloseIfNeeded();
+      if (!ok) return this;
+      return super.close({ ...options, force: true });
+    }
+    return super.close(options);
   }
 }

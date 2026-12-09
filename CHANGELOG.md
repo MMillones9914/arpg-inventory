@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.32] - 2026-12-09
+
+### Fixed
+- Removed dnd5e legacy `actor.system.bonuses.*.damage` reads (use v14/dnd5e rolls damage bonus path only) to avoid deprecation warnings when opening the inventory.
+- Trash drop now also listens at document-capture level and only acts when the pointer is over the trash window, so drops are not swallowed silently by other layers.
+
 ## [0.10.31] - 2026-12-09
 
 ### Fixed

@@ -252,8 +252,11 @@ function damageModifiers(item: any, actor: any): string | null {
   const modifier = abilityModifier(actor, ability);
   if (modifier !== null && modifier !== 0) parts.push(signed(modifier));
   const kind = isRangedWeapon(item) ? 'rwak' : 'mwak';
-  const bonus = actor?.system?.rolls?.damage?.[kind]?.bonus
-    ?? actor?.system?.bonuses?.[kind]?.damage;
+  // v14/dnd5e 4+: rolls.damage.<kind>.bonus. Do NOT touch legacy bonuses.* (deprecated).
+  const rolls = actor?.system?.rolls?.damage;
+  const bonus = (rolls && typeof rolls === 'object')
+    ? (rolls as any)?.[kind]?.bonus
+    : undefined;
   const bonusLabel = signedFormula(bonus);
   if (bonusLabel && bonusLabel !== '+0') parts.push(bonusLabel);
   return parts.length ? parts.join(' ') : null;
