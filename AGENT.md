@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.32 (fix warning dnd5e bonuses legacy usando solo rolls.damage.*, papelera v14-safe con drop capture en ventana+documento, warning/log si no resuelve id, lógica propia mover/volver/purgar con retry de guardado, confirmaciones purge/cierre, trash gana sobre stale equipped/weapon-set, dock/retorno papelera, legibilidad ARPG Propiedades en dark, ventana no redimensionable, fondo claro más visible, fix aplicación de tema/fondos en root, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._
+_Última actualización: 0.10.33 (papelera simplificada: ya no es ventana separada; es una zona 6x6 integrada en el inventario con la misma lógica de grid/drag-drop, toggle por botón, fix warning dnd5e bonuses legacy, legibilidad ARPG Propiedades en dark, ventana no redimensionable, fondo claro más visible, fix aplicación de tema/fondos en root, legibilidad de buscador/filtros, shortcuts actualizados, organizador best-fit, rotación/auto-hueco y fixes de layout/render)._

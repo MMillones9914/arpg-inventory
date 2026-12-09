@@ -10,6 +10,7 @@ import {
   normalizeWeaponSets,
   removeItemFromInventory,
   zoneUsedCells,
+  TRASH_ZONE_ID,
   type WeaponSetId
 } from '../data/grid-model';
 import {
@@ -46,7 +47,6 @@ import { isInventoryItem } from '../data/inventory-items';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
-import { TrashApp, setCurrentDraggedItemId } from './trash-app';
 import { withInventoryBatch } from '../utils/inventory-batch';
 import { deleteItems, flushItemUpdates, mergeItemUpdate } from '../utils/item-updates';
 import { pointToCell } from '../engine/grid-geometry';
@@ -150,8 +150,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _uiKeyHandler: ((ev: KeyboardEvent) => void) | null = null;
   _tooltipEl: HTMLElement | null = null;
   _updateDragPreview: ((clientX: number, clientY: number) => void) | null = null;
-  trashApp: TrashApp | null = null;
-  _closingWithTrashConfirm = false;
+  showTrash = false;
 
   constructor(options: any = {}) {
     super(options);
@@ -1341,6 +1340,108 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     return true;
   }
 
+  /** Build a grid DOM for any zone (main/container/trash) using the same inventory logic. */
+  _buildGridElement(zone: any, inv: any, zoneId: string, isActive: boolean): HTMLElement {
+    const grid = document.createElement('div');
+    grid.className = 'arpginv-grid';
+    if (zoneId === TRASH_ZONE_ID) grid.classList.add('arpginv-grid--trash');
+    grid.style.gridTemplateColumns = `repeat(${zone.capacity.cols}, ${CELL_SIZE}px)`;
+    grid.style.gridTemplateRows = `repeat(${zone.capacity.rows}, ${CELL_SIZE}px)`;
+    grid.dataset.cols = String(zone.capacity.cols);
+    grid.dataset.rows = String(zone.capacity.rows);
+    grid.dataset.zoneId = zoneId;
+
+    for (let y = 0; y < zone.capacity.rows; y++) {
+      for (let x = 0; x < zone.capacity.cols; x++) {
+        const cell = document.createElement('div');
+        cell.className = 'arpginv-cell';
+        cell.dataset.x = String(x);
+        cell.dataset.y = String(y);
+        cell.style.gridColumn = String(x + 1);
+        cell.style.gridRow = String(y + 1);
+        grid.appendChild(cell);
+      }
+    }
+
+    for (const item of this.actor.items ?? []) {
+      if (!isInventoryItem(item)) continue;
+      const p = this._normalizePlacement(item.id, zone);
+      if (!p) continue;
+      const el = document.createElement('div');
+      el.className = `arpginv-item ${rarityClass(item)}`;
+      el.draggable = this.editable;
+      el.dataset.itemId = item.id;
+      el.style.gridColumn = `${p.x + 1} / span ${p.w}`;
+      el.style.gridRow = `${p.y + 1} / span ${p.h}`;
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      try { el.setAttribute('aria-label', itemTooltip(item)); } catch (_e) { el.setAttribute('aria-label', item.name ?? ''); }
+      appendImage(el, item, p.rotated === true);
+      appendAttunement(el, item);
+      appendStackBadge(el, item);
+      const source = zoneId === TRASH_ZONE_ID
+        ? { kind: 'trash', zoneId: TRASH_ZONE_ID }
+        : (findItemLocation(inv, item.id) ?? { kind: zoneId === 'main' ? 'main' : 'container', zoneId });
+      el.addEventListener('dragstart', (ev) => this._beginDrag(ev, item.id, source));
+      grid.appendChild(el);
+    }
+
+    const updateDragPreview = (clientX: number, clientY: number) => {
+      this._lastMouse = { x: clientX, y: clientY };
+      if (!this.dragItemId) return;
+      const cell = this._cellFromPoint(grid, clientX, clientY);
+      const item = this.actor?.items?.get?.(this.dragItemId);
+      if (!cell || !item) {
+        this._clearDropHighlight(grid);
+        return;
+      }
+      const gridDims = this._effectiveGrid(item, this.dragRotated);
+      const baseGrid = getItemGrid(item);
+      const state = this._buildEngineState(zone);
+      const working = zone.placements[this.dragItemId]
+        ? removeItem(state, this.dragItemId)
+        : state;
+      const token = {
+        id: this.dragItemId,
+        grid: baseGrid,
+        stack: this._zoneStack(item, zone),
+        stackKey: item.name
+      };
+      const placed = placeOrStack(working, token, cell.x, cell.y, this.dragRotated);
+      const swap = placed ? null : this._bagSwap(
+        state, zone, this.dragItemId, itemIdAt(working, cell.x, cell.y), gridDims, token.stack
+      );
+      const valid = !!placed || !!swap;
+      this._highlightCells(grid, cell.x, cell.y, gridDims, valid);
+      this._setDropHighlight(grid, valid);
+    };
+    grid.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._updateDragPreview = updateDragPreview;
+      updateDragPreview(ev.clientX, ev.clientY);
+    });
+    grid.addEventListener('dragleave', (ev) => {
+      const next = ev.relatedTarget as Node | null;
+      if (next && grid.contains(next)) return;
+      this._clearDropHighlight(grid);
+    });
+    grid.addEventListener('drop', async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._clearDropHighlight(grid);
+      const cell = this._cellFromPoint(grid, ev.clientX, ev.clientY);
+      if (!cell) return;
+      if (this.dragItemId) {
+        await this._placeDraggedInZone(zoneId, cell.x, cell.y);
+        return;
+      }
+      await this._dropExternalItem(ev, zoneId, cell.x, cell.y);
+    });
+
+    return grid;
+  }
+
   async _renderHTML() {
     if (!this.actor) {
       const empty = document.createElement('div');
@@ -1613,99 +1714,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       : `Weight ${zoneLoad.toFixed(1)}/${zone.capacity.maxWeight}`;
     info.textContent = `Cells ${usedCells}/${totalCells} · ${capacityLabel}`;
 
-    // Active-zone grid. Cells are explicitly positioned so data-x/y always
-    // matches the visible cell (CSS auto-placement used to shift them).
-    const grid = document.createElement('div');
-    grid.className = 'arpginv-grid';
-    grid.style.gridTemplateColumns = `repeat(${zone.capacity.cols}, ${CELL_SIZE}px)`;
-    grid.style.gridTemplateRows = `repeat(${zone.capacity.rows}, ${CELL_SIZE}px)`;
-    grid.dataset.cols = String(zone.capacity.cols);
-    grid.dataset.rows = String(zone.capacity.rows);
-
-    for (let y = 0; y < zone.capacity.rows; y++) {
-      for (let x = 0; x < zone.capacity.cols; x++) {
-        const cell = document.createElement('div');
-        cell.className = 'arpginv-cell';
-        cell.dataset.x = String(x);
-        cell.dataset.y = String(y);
-        cell.style.gridColumn = String(x + 1);
-        cell.style.gridRow = String(y + 1);
-        grid.appendChild(cell);
-      }
-    }
-
-    for (const item of this.actor.items ?? []) {
-      if (!isInventoryItem(item)) continue;
-      const p = this._normalizePlacement(item.id, zone);
-      if (!p) continue;
-      const el = document.createElement('div');
-      el.className = `arpginv-item ${rarityClass(item)}`;
-      el.draggable = this.editable;
-      el.dataset.itemId = item.id;
-      el.style.gridColumn = `${p.x + 1} / span ${p.w}`;
-      el.style.gridRow = `${p.y + 1} / span ${p.h}`;
-      el.tabIndex = 0;
-      el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', itemTooltip(item));
-      appendImage(el, item, p.rotated === true);
-      appendAttunement(el, item);
-      appendStackBadge(el, item);
-      const location = findItemLocation(inv, item.id);
-      el.addEventListener('dragstart', (ev) => {
-        this._beginDrag(ev, item.id, location ?? { kind: 'main', zoneId: 'main' });
-      });
-      grid.appendChild(el);
-    }
-
-    const updateDragPreview = (clientX: number, clientY: number) => {
-      this._lastMouse = { x: clientX, y: clientY };
-      if (!this.dragItemId) return;
-      const cell = this._cellFromPoint(grid, clientX, clientY);
-      const item = this.actor?.items?.get?.(this.dragItemId);
-      if (!cell || !item) {
-        this._clearDropHighlight(grid);
-        return;
-      }
-      const gridDims = this._effectiveGrid(item, this.dragRotated);
-      const baseGrid = getItemGrid(item);
-      const state = this._buildEngineState(zone);
-      const working = zone.placements[this.dragItemId]
-        ? removeItem(state, this.dragItemId)
-        : state;
-      const token = {
-        id: this.dragItemId,
-        grid: baseGrid,
-        stack: this._zoneStack(item, zone),
-        stackKey: item.name
-      };
-      const placed = placeOrStack(working, token, cell.x, cell.y, this.dragRotated);
-      const swap = placed ? null : this._bagSwap(
-        state, zone, this.dragItemId, itemIdAt(working, cell.x, cell.y), gridDims, token.stack
-      );
-      const valid = !!placed || !!swap;
-      this._highlightCells(grid, cell.x, cell.y, gridDims, valid);
-      this._setDropHighlight(grid, valid);
-    };
-    this._updateDragPreview = updateDragPreview;
-
-    // Drag over: highlight the exact target cells using viewport geometry.
-    grid.addEventListener('dragover', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      updateDragPreview(ev.clientX, ev.clientY);
-    });
-
-    grid.addEventListener('drop', async (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const cell = this._cellFromPoint(grid, ev.clientX, ev.clientY);
-      if (!cell) return;
-      if (this.dragItemId) {
-        await this._placeDraggedInZone(this.activeZone, cell.x, cell.y);
-        return;
-      }
-      await this._dropExternalItem(ev, this.activeZone, cell.x, cell.y);
-    });
+    const grid = this._buildGridElement(zone, inv, this.activeZone, true);
 
     // Drag rotation is attached on dragstart via capture listener so R works
     // reliably while a native drag is active.
@@ -1718,8 +1727,30 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     trashBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
     trashBtn.addEventListener('click', async (ev) => { ev.preventDefault(); ev.stopPropagation(); await this._toggleTrash(); });
     ux.appendChild(trashBtn);
-    // Replace dynamic pane content; template provides the shell to avoid duplicates.
+    // Trash panel: same grid logic, fixed 6x6, shown as extension of inventory.
     inventoryPane.replaceChildren(weaponBar, weightBar, tabs, ux, info, grid);
+
+    if (this.showTrash) {
+      const trashZone = getInventoryZone(inv, TRASH_ZONE_ID);
+      const trashPanel = document.createElement('div');
+      trashPanel.className = 'arpginv-trash-panel';
+
+      const trashHeader = document.createElement('div');
+      trashHeader.className = 'arpginv-trash-panel__header';
+      const trashTitle = document.createElement('span');
+      trashTitle.className = 'arpginv-trash-panel__title';
+      trashTitle.innerHTML = `<i class="fa-solid fa-trash-can"></i> ${this._localize('ARPGINV.Trash.Title', 'Trash')} (6x6)`;
+      trashHeader.appendChild(trashTitle);
+      trashPanel.appendChild(trashHeader);
+
+      if (trashZone) {
+        const trashGrid = this._buildGridElement(trashZone, inv, TRASH_ZONE_ID, false);
+        trashGrid.classList.add('arpginv-trash-panel__grid');
+        trashPanel.appendChild(trashGrid);
+      }
+
+      inventoryPane.appendChild(trashPanel);
+    }
 
     root.addEventListener('mouseover', (ev) => {
       const target = (ev.target as HTMLElement)?.closest<HTMLElement>('[data-item-id]');
@@ -1755,7 +1786,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!this.editable) return;
     this.dragItemId = itemId;
     this._lastDragItemId = itemId;
-    setCurrentDraggedItemId(itemId);
     this.dragSource = source;
     this.dragSplit = ev.shiftKey ? 'half' : ((ev.ctrlKey || ev.metaKey) ? 'one' : null);
     this._lastMouse = { x: ev.clientX, y: ev.clientY };
@@ -1831,7 +1861,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // Clear fallback after the drop event window.
     setTimeout(() => {
       if (!this.dragItemId) this._lastDragItemId = null;
-      if (keep && !this.dragItemId) setCurrentDraggedItemId(null);
     }, 500);
   }
 
@@ -1906,11 +1935,15 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   async _placeDraggedInZoneNow(zoneId: string, x: number, y: number) {
     if (!this.editable) return false;
-    const def = this._zoneDefs().find((zone) => zone.id === zoneId);
-    if (!def) return false;
-    if (!def.available) {
-      this._warnUnavailableContainer(def);
-      return false;
+    if (zoneId === TRASH_ZONE_ID) {
+      // Trash is a fixed built-in zone, not a container tab.
+    } else {
+      const def = this._zoneDefs().find((zone) => zone.id === zoneId);
+      if (!def) return false;
+      if (!def.available) {
+        this._warnUnavailableContainer(def);
+        return false;
+      }
     }
     const sourceId = this.dragItemId;
     if (!sourceId) return false;
@@ -1993,7 +2026,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     this._endDrag();
     this.render(true);
-    this.trashApp?.render?.(true);
     return true;
   }
 
@@ -2104,7 +2136,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       playInventorySound('place');
       this._endDrag();
       this.render(true);
-      this.trashApp?.render?.(true);
       return true;
     });
   }
@@ -2174,98 +2205,17 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   }
 
   async _toggleTrash() {
-    if (this.trashApp?.rendered) {
-      if (this.trashApp.hasItems()) {
-        const ok = await this.trashApp.confirmCloseIfNeeded();
-        if (!ok) return;
-      }
-      await this.trashApp.close({ force: true });
-      this.trashApp = null;
-      return;
-    }
-    const app = new TrashApp({ actor: this.actor, inventoryApp: this });
-    this.trashApp = app;
-    await app.render(true);
-    this._dockTrash();
-  }
-
-  _dockTrash() {
-    const app: any = this.trashApp;
-    if (!app?.rendered) return;
-    const place = () => {
-      if (!app.rendered) return;
-      const invEl = ((this.element as HTMLElement | null)?.closest?.('.window-app, .application')
-        ?? (this.element as HTMLElement | null)) as HTMLElement | null;
-      if (!invEl) return;
-      const rect = invEl.getBoundingClientRect();
-      const trashRect = (app.element as HTMLElement | null)?.getBoundingClientRect?.();
-      const width = 260;
-      let left = rect.right + 8;
-      if (left + width > window.innerWidth - 4) left = rect.left - width - 8;
-      if (left < 4) left = Math.max(4, window.innerWidth - width - 4);
-      const maxTop = Math.max(0, window.innerHeight - Math.max(80, trashRect?.height ?? 300));
-      const top = Math.max(0, Math.min(rect.top, maxTop));
-      app.__arpgDocking = true;
-      try {
-        app.setPosition({ left, top, width });
-      } catch (e) { /* ignore */ }
-      finally {
-        app.__arpgDocking = false;
-      }
-    };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(place);
-    else place();
-  }
-
-  setPosition(position: any = {}) {
-    const out = super.setPosition(position);
-    this._dockTrash();
-    return out;
-  }
-
-  async _dropItemToZone(itemId: string, zoneId: string, x: number, y: number) {
-    if (zoneId === 'trash') return this._moveItemToTrash(itemId, x, y);
-    this.dragItemId = itemId;
-    this._lastDragItemId = itemId;
-    if (!this.dragSource) this.dragSource = { kind: 'main', zoneId: 'main' };
-    this.dragSplit = null;
-    return this._placeDraggedInZone(zoneId, x, y);
-  }
-
-  /** Move an item into trash (delegates to TrashApp). */
-  async _moveItemToTrash(itemId: string, x?: number, y?: number) {
-    if (!this.trashApp) this.trashApp = new TrashApp({ actor: this.actor, inventoryApp: this });
-    return (this.trashApp as any).moveItemToTrash(itemId, x, y);
-  }
-
-  /** Return a trashed item to the first free cell in the main inventory. */
-  async _returnTrashItemToInventory(itemId: string) {
-    return this._moveItemToZone(String(itemId), 'main');
-  }
-
-  /** Move item to first free cell of zone (used as safe fallback by trash drop). */
-  async _returnItemToZone(itemId: string, zoneId: string) {
-    return this._moveItemToZone(String(itemId), zoneId);
+    // Trash is just an extra fixed 6x6 inventory zone shown as an extension panel.
+    this.showTrash = !this.showTrash;
+    this.render(true);
   }
 
   async _onRender(context: any, options: any) {
-    // @ts-ignore - AppV2 base may provide _onRender
     const onRender = (Object.getPrototypeOf(Object.getPrototypeOf(this)) as any)?._onRender;
     if (onRender) await onRender.call(this, context, options);
-    this._dockTrash();
   }
 
   async close(options: any = {}) {
-    if (!this._closingWithTrashConfirm && this.trashApp?.rendered && this.trashApp.hasItems()) {
-      const ok = await this.trashApp.confirmCloseIfNeeded();
-      if (!ok) return this;
-      this._closingWithTrashConfirm = true;
-      try {
-        if (this.trashApp.rendered) await this.trashApp.close({ force: true });
-      } finally {
-        this._closingWithTrashConfirm = false;
-      }
-    }
     this._detachDragRotateListener();
     if (this._uiKeyHandler) {
       document.removeEventListener('keydown', this._uiKeyHandler);
@@ -2275,10 +2225,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this._tooltipEl?.remove();
     this._tooltipEl = null;
     this._endDrag();
-    if (this.trashApp?.rendered && !this._closingWithTrashConfirm) {
-      try { await this.trashApp.close({ force: true }); } catch (e) { /* ignore */ }
-    }
-    this.trashApp = null;
     return super.close(options);
   }
 }

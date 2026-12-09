@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.33] - 2026-12-09
+
+### Changed
+- Removed the separate trash window/app and its custom drop logic. Trash is now a built-in 6x6 inventory zone shown as an extension panel inside the inventory (same grid/drag/drop logic as normal inventory).
+- Trash button toggles the trash panel; items can be moved in/out using the normal inventory drag-and-drop.
+
 ## [0.10.32] - 2026-12-09
 
 ### Fixed

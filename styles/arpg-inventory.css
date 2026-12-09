@@ -1138,45 +1138,27 @@
   border-color: #ff8a80;
 }
 
-.arpg-trash-window .window-content {
-  padding: 0;
-  overflow: hidden;
-}
-
-.arpg-trash__root {
+.arpginv-trash-panel {
+  margin-top: 8px;
   padding: 8px;
-  background: var(--arpginv-surface);
-  color: var(--arpginv-text);
+  border: 1px solid var(--arpginv-frame-border);
+  border-radius: 6px;
+  background: var(--arpginv-surface-muted);
 }
 
-.arpg-trash__header {
+.arpginv-trash-panel__header {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
 }
 
-.arpg-trash__hint {
-  flex: 1;
-  font-size: 11px;
-  color: var(--arpginv-info-muted);
+.arpginv-trash-panel__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--arpginv-text);
 }
 
-.arpg-trash__delete {
-  width: 30px;
-  height: 28px;
-  padding: 0;
-  cursor: pointer;
-  color: #fff;
-  background: rgba(198, 40, 40, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
-}
-
-.arpg-trash__delete:hover {
-  background: rgb(211, 47, 47);
-}
-
-.arpg-trash__grid {
+.arpginv-trash-panel__grid {
   margin: 0 auto;
 }
