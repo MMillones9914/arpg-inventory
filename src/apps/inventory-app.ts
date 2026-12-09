@@ -2223,71 +2223,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     return this._placeDraggedInZone(zoneId, x, y);
   }
 
-  /** Move an item into trash (staging zone). Deterministic, no drag state needed. */
+  /** Move an item into trash (delegates to TrashApp). */
   async _moveItemToTrash(itemId: string, x?: number, y?: number) {
-    if (!this.editable) return false;
-    return withInventoryBatch(async () => {
-      const id = String(itemId ?? '').trim();
-      const item = this.actor?.items?.get?.(id);
-      if (!id || !item || !isInventoryItem(item)) {
-        warn('Trash move rejected: invalid item', { id });
-        return false;
-      }
-
-      const inv = getActorInventory(this.actor);
-      const trash = getInventoryZone(inv, 'trash');
-      if (!trash) {
-        warn('Trash move failed: trash zone missing');
-        return false;
-      }
-
-      const originalLoc = findItemLocation(inv, id);
-      const originalZone = originalLoc ? getInventoryZone(inv, String(originalLoc.zoneId ?? (originalLoc.kind === 'main' ? 'main' : originalLoc.kind === 'trash' ? 'trash' : ''))) : null;
-      const originalPlacement = originalZone?.placements?.[id]
-        ? { ...originalZone.placements[id] }
-        : (originalZone?.placements?.[id] ?? null);
-
-      // Remove from all zones/equipment/weapon sets.
-      removeItemFromInventory(inv, id);
-
-      const baseGrid = getItemGrid(item);
-      const stack = getItemStack(item);
-      const token = { id, grid: baseGrid, stack, stackKey: item.name ?? id };
-
-      let state = this._buildEngineState(trash);
-      let res: any = null;
-      const wantX = Number.isFinite(Number(x)) ? Math.max(0, Math.floor(Number(x))) : 0;
-      const wantY = Number.isFinite(Number(y)) ? Math.max(0, Math.floor(Number(y))) : 0;
-      // Try requested cell, then first free cell.
-      res = placeOrStack(state, token, wantX, wantY, false);
-      if (!res) {
-        const spot = findFirstAvailable(state, baseGrid, false);
-        if (spot) res = placeOrStack(state, token, spot.x, spot.y, false);
-      }
-      if (!res) {
-        // Restore original placement on failure.
-        if (originalZone) originalZone.placements[id] = originalPlacement;
-        ui.notifications?.warn(this._localize('ARPGINV.Trash.DropFailed', 'Could not move item to trash.'));
-        playInventorySound('invalid');
-        return false;
-      }
-
-      trash.placements = res.state.placements;
-      if (!(await this._saveInventory(inv))) {
-        return false;
-      }
-
-      const updates = new Map<string, any>();
-      this._syncItemPlacement(item, 'trash', updates);
-      // Also make sure equipped is cleared for trash-staged items.
-      this._syncItemEquipped?.(item, false, updates);
-      await flushItemUpdates(this.actor, updates);
-      playInventorySound('place');
-      this._endDrag();
-      this.render(true);
-      this.trashApp?.render?.(true);
-      return true;
-    });
+    if (!this.trashApp) this.trashApp = new TrashApp({ actor: this.actor, inventoryApp: this });
+    return (this.trashApp as any).moveItemToTrash(itemId, x, y);
   }
 
   /** Return a trashed item to the first free cell in the main inventory. */

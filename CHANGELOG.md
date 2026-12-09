@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.28] - 2026-12-09
+
+### Fixed
+- Rewrote trash module from scratch with a self-contained move/return/purge flow (no dependency on inventory drag state). Drops resolve item ids from drag state, dataTransfer plain/json, and Foundry drag payloads.
+- Trash now stages items reliably (including equipped items), confirms before deleting on close/purge, and supports double-click return to main inventory.
+
 ## [0.10.27] - 2026-12-09
 
 ### Fixed
