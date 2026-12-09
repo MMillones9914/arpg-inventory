@@ -1754,6 +1754,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _beginDrag(ev: DragEvent, itemId: string, source: any) {
     if (!this.editable) return;
     this.dragItemId = itemId;
+    this._lastDragItemId = itemId;
     this.dragSource = source;
     this.dragSplit = ev.shiftKey ? 'half' : ((ev.ctrlKey || ev.metaKey) ? 'one' : null);
     this._lastMouse = { x: ev.clientX, y: ev.clientY };
@@ -2216,6 +2217,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   async _dropItemToZone(itemId: string, zoneId: string, x: number, y: number) {
     if (zoneId === 'trash') return this._moveItemToTrash(itemId, x, y);
     this.dragItemId = itemId;
+    this._lastDragItemId = itemId;
     if (!this.dragSource) this.dragSource = { kind: 'main', zoneId: 'main' };
     this.dragSplit = null;
     return this._placeDraggedInZone(zoneId, x, y);

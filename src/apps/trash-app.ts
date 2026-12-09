@@ -1,11 +1,10 @@
 import { MODULE_ID } from '../constants';
 import { TRASH_ZONE_ID, getInventoryZone } from '../data/grid-model';
-import { getActorInventory, getItemStack, isItemStackable, setActorInventory } from '../data/inventory-service';
+import { getActorInventory, getItemStack, isItemStackable } from '../data/inventory-service';
 import { isInventoryItem } from '../data/inventory-items';
 import { canEditInventory } from '../data/permissions';
-import { deleteItems, flushItemUpdates } from '../utils/item-updates';
+import { deleteItems } from '../utils/item-updates';
 import { pointToCell } from '../engine/grid-geometry';
-import { createGridState, placeItem, removeItem } from '../engine/grid-engine';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
 import type { InventoryApp } from './inventory-app';
@@ -21,7 +20,6 @@ function rarityClass(item: any) {
 export class TrashApp extends foundry.applications.api.ApplicationV2 {
   actor: any;
   inventoryApp: InventoryApp;
-  _dragOver = false;
 
   constructor(options: any = {}) {
     super(options);
@@ -40,113 +38,136 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     return this._localize('ARPGINV.Trash.Title', 'Trash');
   }
 
+  get editable() {
+    return canEditInventory(game?.user, this.actor);
+  }
+
   _localize(key: string, fallback: string) {
-    try { return game.i18n?.localize?.(key) || fallback; } catch (e) { return fallback; }
+    try { return game.i18n?.localize?.(key) || fallback; } catch (_e) { return fallback; }
   }
 
-  _themeClass() {
-    const theme = game?.settings?.get?.(MODULE_ID, 'theme');
-    return `arpginv-theme--${['light', 'dark', 'highContrast'].includes(theme) ? theme : 'light'}`;
-  }
-
-  get editable() { return canEditInventory(game?.user, this.actor); }
-
-  trashItemIds(inv?: any): string[] {
-    const inventory = inv ?? getActorInventory(this.actor);
-    const zone = getInventoryZone(inventory, TRASH_ZONE_ID);
-    return Object.keys(zone?.placements ?? {}).filter((id) => !!zone.placements[id]);
-  }
-
-  hasItems(inv?: any): boolean {
-    return this.trashItemIds(inv).length > 0;
-  }
-
-  async _saveInventory(inv: any): Promise<boolean> {
-    const result = await setActorInventory(this.actor, inv);
-    if (result.applied) return true;
-    if (result.conflict) {
-      ui?.notifications?.warn?.('Inventory changed elsewhere; reloaded your copy');
-      this.inventoryApp?.render?.(true);
-      this.render(true);
-    }
-    return false;
-  }
-
-  async purgeItems(confirm = true): Promise<boolean> {
+  getItems() {
     const inv = getActorInventory(this.actor);
-    const ids = this.trashItemIds(inv);
-    if (!ids.length) {
-      ui?.notifications?.info?.(this._localize('ARPGINV.Trash.Empty', 'Trash is empty.'));
-      return true;
-    }
-    if (confirm) {
-      const DialogV2 = (foundry as any)?.applications?.api?.DialogV2;
-      if (DialogV2?.confirm) {
-        const ok = await DialogV2.confirm({
-          window: { title: this._localize('ARPGINV.Trash.DeleteTitle', 'Delete trashed items') },
-          content: `<p>${this._localize('ARPGINV.Trash.DeleteContent', 'Delete all {count} item(s) in the trash? This cannot be undone.').replace('{count}', String(ids.length))}</p>`
-        });
-        if (!ok) return false;
-      }
-    }
     const zone = getInventoryZone(inv, TRASH_ZONE_ID);
-    for (const id of ids) delete zone.placements[id];
-    if (!(await this._saveInventory(inv))) return false;
-    await deleteItems(this.actor, ids);
-    playInventorySound('place');
-    this.inventoryApp?.render?.(true);
-    this.render(true);
-    return true;
+    const out: any[] = [];
+    if (!zone) return out;
+    for (const item of this.actor?.items ?? []) {
+      if (!isInventoryItem(item)) continue;
+      if (zone.placements?.[item.id]) out.push(item);
+    }
+    return out;
+  }
+
+  hasItems() {
+    return this.getItems().length > 0;
   }
 
   async confirmCloseIfNeeded(): Promise<boolean> {
     if (!this.hasItems()) return true;
-    const DialogV2 = (foundry as any)?.applications?.api?.DialogV2;
-    if (DialogV2?.confirm) {
-      const ok = await DialogV2.confirm({
-        window: { title: this._localize('ARPGINV.Trash.CloseTitle', 'Trash has items') },
-        content: `<p>${this._localize('ARPGINV.Trash.CloseContent', 'Closing the inventory will delete all items in the trash. Continue?')}</p>`
+    const content = this._localize(
+      'ARPGINV.Trash.ConfirmClose',
+      'La papelera tiene items. Si cierras esta ventana se eliminarán. ¿Continuar?'
+    );
+    const confirmed = await (foundry as any).applications?.api?.DialogV2?.confirm?.({
+      window: { title: this._localize('ARPGINV.Trash.ConfirmCloseTitle', 'Vaciar papelera') },
+      content: `<p>${content}</p>`,
+      rejectClose: false,
+      modal: true
+    }) ?? await (globalThis as any).Dialog?.confirm?.({
+      title: this._localize('ARPGINV.Trash.ConfirmCloseTitle', 'Vaciar papelera'),
+      content: `<p>${content}</p>`,
+      yes: () => true,
+      no: () => false,
+      defaultYes: false
+    });
+    if (!confirmed) return false;
+    await this.purgeItems({ confirm: false, silent: true });
+    return true;
+  }
+
+  async purgeItems(opts: { confirm?: boolean; silent?: boolean } = {}) {
+    const items = this.getItems();
+    if (!items.length) return true;
+    if (opts.confirm !== false) {
+      const content = this._localize(
+        'ARPGINV.Trash.ConfirmDelete',
+        'Esto eliminará todos los items de la papelera. Esta acción no se puede deshacer. ¿Continuar?'
+      );
+      const confirmed = await (foundry as any).applications?.api?.DialogV2?.confirm?.({
+        window: { title: this._localize('ARPGINV.Trash.ConfirmDeleteTitle', 'Eliminar items de la papelera') },
+        content: `<p>${content}</p>`,
+        rejectClose: false,
+        modal: true
+      }) ?? await (globalThis as any).Dialog?.confirm?.({
+        title: this._localize('ARPGINV.Trash.ConfirmDeleteTitle', 'Eliminar items de la papelera'),
+        content: `<p>${content}</p>`,
+        yes: () => true,
+        no: () => false,
+        defaultYes: false
       });
-      if (!ok) return false;
-      await this.purgeItems(false);
-      return true;
+      if (!confirmed) return false;
     }
-    // Fallback: no dialog API, be safe and block close.
-    ui?.notifications?.warn?.(this._localize('ARPGINV.Trash.CloseBlocked', 'Empty trash before closing.'));
-    return false;
+    const ids = items.map((i) => String(i.id));
+    await deleteItems(this.actor, ids);
+    // Clean stale placements just in case hook timing leaves residue.
+    try {
+      const inv = getActorInventory(this.actor);
+      if (inv?.trash?.placements) {
+        let changed = false;
+        for (const id of ids) { if (inv.trash.placements[id]) { delete inv.trash.placements[id]; changed = true; } }
+        if (changed) await this.actor?.setFlag?.(MODULE_ID, 'inventory', inv);
+      }
+    } catch (_e) { /* best effort */ }
+    if (!opts.silent) playInventorySound('place');
+    this.render(true);
+    this.inventoryApp?.render?.(true);
+    return true;
   }
 
   async _renderHTML() {
-    const inv = getActorInventory(this.actor);
-    const zone = getInventoryZone(inv, TRASH_ZONE_ID);
     const root = document.createElement('div');
-    root.className = `arpginv-root arpg-trash__root ${this._themeClass()}`;
+    root.className = 'arpg-trash__root';
 
     const header = document.createElement('div');
     header.className = 'arpg-trash__header';
+
     const hint = document.createElement('div');
     hint.className = 'arpg-trash__hint';
     hint.textContent = this._localize(
       'ARPGINV.Trash.Hint',
-      'Drop items here to stage them. Double-click to return them to your inventory.'
+      'Arrastra items aquí. Doble clic para devolverlos al inventario.'
     );
+
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'arpg-trash__delete';
-    del.innerHTML = '<i class="fa-solid fa-trash"></i>';
-    del.title = this._localize('ARPGINV.Trash.DeleteBtn', 'Delete all items in trash');
-    del.addEventListener('click', async (ev) => { ev.preventDefault(); await this.purgeItems(true); });
+    del.title = this._localize('ARPGINV.Trash.DeleteAll', 'Eliminar todo');
+    del.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+    del.disabled = !this.editable;
+    del.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      await this.purgeItems({ confirm: true });
+    });
+
     header.append(hint, del);
+
+    const inv = getActorInventory(this.actor);
+    const zone = getInventoryZone(inv, TRASH_ZONE_ID) ?? {
+      capacity: { cols: 6, rows: 6 }, placements: {}
+    };
+    const cols = zone.capacity?.cols ?? 6;
+    const rows = zone.capacity?.rows ?? 6;
 
     const grid = document.createElement('div');
     grid.className = 'arpginv-grid arpg-trash__grid';
-    grid.style.gridTemplateColumns = `repeat(${zone.capacity.cols}, ${CELL_SIZE}px)`;
-    grid.style.gridTemplateRows = `repeat(${zone.capacity.rows}, ${CELL_SIZE}px)`;
-    grid.dataset.cols = String(zone.capacity.cols);
-    grid.dataset.rows = String(zone.capacity.rows);
+    grid.style.gridTemplateColumns = `repeat(${cols}, ${CELL_SIZE}px)`;
+    grid.style.gridTemplateRows = `repeat(${rows}, ${CELL_SIZE}px)`;
+    grid.dataset.cols = String(cols);
+    grid.dataset.rows = String(rows);
 
-    for (let y = 0; y < zone.capacity.rows; y++) {
-      for (let x = 0; x < zone.capacity.cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
         const cell = document.createElement('div');
         cell.className = 'arpginv-cell';
         cell.dataset.x = String(x);
@@ -168,16 +189,17 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
       el.style.gridColumn = `${p.x + 1} / span ${p.w}`;
       el.style.gridRow = `${p.y + 1} / span ${p.h}`;
       el.tabIndex = 0;
-      el.setAttribute('role', 'button');
       el.title = item.name ?? '';
+
       if (item.img) {
         const img = document.createElement('img');
         img.className = 'arpginv-item__img';
         img.src = item.img;
         img.alt = item.name ?? '';
+        img.draggable = false;
         if (p.rotated) {
           img.classList.add('arpginv-item__img--rotated');
-          const base = (this.inventoryApp as any)._effectiveGrid?.(item, false) ?? { w: p.w, h: p.h };
+          const base = (this.inventoryApp as any)?._effectiveGrid?.(item, false) ?? { w: p.w, h: p.h };
           img.style.setProperty('--arpginv-rotate-width', `${base.w * CELL_SIZE}px`);
           img.style.setProperty('--arpginv-rotate-height', `${base.h * CELL_SIZE}px`);
         }
@@ -189,51 +211,70 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
         badge.textContent = `x${getItemStack(item).current}`;
         el.appendChild(badge);
       }
+
       el.addEventListener('dragstart', (ev) => {
-        this.inventoryApp.dragItemId = item.id;
-        this.inventoryApp.dragSource = { kind: 'trash', zoneId: TRASH_ZONE_ID };
-        this.inventoryApp.dragRotated = !!p.rotated;
-        this.inventoryApp.dragSplit = null;
-        // Provide a resolvable payload too: if the drag ends before the target
-        // drop handler reads dragItemId, the inventory can still find the item.
-        ev.dataTransfer?.setData('text/plain', JSON.stringify({
-          id: String(item.id), uuid: item.uuid, fromTrash: true
-        }));
+        const id = String(item.id);
+        (this.inventoryApp as any).dragItemId = id;
+        (this.inventoryApp as any)._lastDragItemId = id;
+        (this.inventoryApp as any).dragSource = { kind: 'trash', zoneId: TRASH_ZONE_ID };
+        (this.inventoryApp as any).dragRotated = !!p.rotated;
+        (this.inventoryApp as any).dragSplit = null;
+        ev.dataTransfer?.setData('text/plain', JSON.stringify({ id, uuid: item.uuid }));
         if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
       });
-      el.addEventListener('dragend', () => this.inventoryApp._endDrag?.());
+      el.addEventListener('dragend', () => (this.inventoryApp as any)?._endDrag?.());
       el.addEventListener('dblclick', async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        await this.inventoryApp._returnTrashItemToInventory?.(String(item.id));
+        await (this.inventoryApp as any)?._returnTrashItemToInventory?.(String(item.id));
       });
+
       grid.appendChild(el);
     }
 
+    // --- Drop handling (robust) ---
     const resolveDraggedId = (ev: DragEvent): string => {
-      let id = String(this.inventoryApp?.dragItemId ?? this.inventoryApp?._lastDragItemId ?? '').trim();
-      if (id && this.actor?.items?.get?.(id)) return id;
+      const app: any = this.inventoryApp;
+      const candidates: string[] = [];
+      const push = (v: any) => {
+        const s = String(v ?? '').trim();
+        if (s) candidates.push(s);
+      };
+      push(app?.dragItemId);
+      push(app?._lastDragItemId);
+
       const raw = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
-      if (!raw) return '';
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          push(parsed?.id);
+          push(parsed?._id);
+          push(parsed?.data?._id);
+          // UUID forms
+          const uuid = String(parsed?.uuid ?? '').trim();
+          if (uuid) push(uuid.split('.').pop());
+        } catch (_e) {
+          if (!raw.includes('{')) {
+            push(raw);
+            if (raw.includes('.')) push(raw.split('.').pop());
+          }
+        }
+      }
+
+      // Also try Foundry's global helper if present (safe no-op outside Foundry)
       try {
-        const parsed = JSON.parse(raw);
-        const candidate = String(parsed?.id ?? parsed?._id ?? parsed?.data?._id ?? '').trim();
-        if (candidate && this.actor?.items?.get?.(candidate)) return candidate;
-        // Foundry UUID payload
-        const uuid = String(parsed?.uuid ?? '').trim();
-        if (uuid) {
-          const parts = uuid.split('.');
-          const last = parts[parts.length - 1] ?? '';
-          if (last && this.actor?.items?.get?.(last)) return last;
+        const getData = (globalThis as any).TextEditor?.getDragEventData;
+        if (typeof getData === 'function') {
+          const data = getData(ev);
+          push(data?.id);
+          push(data?._id);
+          const uuid = String(data?.uuid ?? '').trim();
+          if (uuid) push(uuid.split('.').pop());
         }
-      } catch (_e) {
-        // plain id / uuid string
-        if (!raw.includes('{')) {
-          if (this.actor?.items?.get?.(raw)) return raw;
-          const parts = raw.split('.');
-          const last = parts[parts.length - 1] ?? '';
-          if (last && this.actor?.items?.get?.(last)) return last;
-        }
+      } catch (_e) { /* ignore */ }
+
+      for (const id of candidates) {
+        if (this.actor?.items?.get?.(id)) return id;
       }
       return '';
     };
@@ -242,20 +283,19 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
       const cells = [...grid.querySelectorAll('.arpginv-cell')] as HTMLElement[];
       if (!cells.length) return { x: 0, y: 0 };
       const first = cells[0].getBoundingClientRect();
-      const nextX = (cells[1]?.getBoundingClientRect?.());
-      const nextY = (cells[zone.capacity.cols]?.getBoundingClientRect?.());
+      const nextX = cells[1]?.getBoundingClientRect?.();
+      const nextY = cells[cols]?.getBoundingClientRect?.();
       const stepX = nextX ? (nextX.left - first.left) : (first.width + 2);
       const stepY = nextY ? (nextY.top - first.top) : (first.height + 2);
       const p = pointToCell({
         left: first.left, top: first.top,
         stepX: stepX || (first.width + 2),
         stepY: stepY || (first.height + 2),
-        cols: zone.capacity.cols, rows: zone.capacity.rows
+        cols, rows
       }, ev.clientX, ev.clientY);
       if (p) return p;
-      // Clamp to nearest cell when dropped on padding/gap/border.
-      const x = Math.min(zone.capacity.cols - 1, Math.max(0, Math.floor((ev.clientX - first.left) / (stepX || (first.width + 2)))));
-      const y = Math.min(zone.capacity.rows - 1, Math.max(0, Math.floor((ev.clientY - first.top) / (stepY || (first.height + 2)))));
+      const x = Math.min(cols - 1, Math.max(0, Math.floor((ev.clientX - first.left) / (stepX || (first.width + 2)))));
+      const y = Math.min(rows - 1, Math.max(0, Math.floor((ev.clientY - first.top) / (stepY || (first.height + 2)))));
       return { x, y };
     };
 
@@ -264,22 +304,35 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
       ev.stopPropagation();
       const draggedId = resolveDraggedId(ev);
       if (!draggedId) {
-        warn('Trash drop ignored: could not resolve dragged item id');
+        warn('Trash drop ignored: could not resolve dragged item id', {
+          dragItemId: (this.inventoryApp as any)?.dragItemId,
+          lastDragItemId: (this.inventoryApp as any)?._lastDragItemId,
+          plain: ev.dataTransfer?.getData?.('text/plain')
+        });
+        ui.notifications?.warn(this._localize('ARPGINV.Trash.DropFailed', 'No se pudo mover el item a la papelera.'));
         return;
       }
       const cell = resolveCell(ev);
-      const ok = await this.inventoryApp._dropItemToZone?.(draggedId, TRASH_ZONE_ID, cell.x, cell.y);
+      const ok = await (this.inventoryApp as any)?._moveItemToTrash?.(draggedId, cell.x, cell.y);
       if (!ok) {
-        // Fallback: try first free cell (handles stale source/rotation edge cases).
-        const ok2 = await this.inventoryApp._returnItemToZone?.(draggedId, TRASH_ZONE_ID);
-        if (!ok2) ui.notifications?.warn(this._localize('ARPGINV.Trash.DropFailed', 'Could not move item to trash.'));
+        warn('Trash move returned false', { draggedId, cell });
       }
       this.render(true);
     };
 
-    grid.addEventListener('dragover', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    const handleDragOver = (ev: DragEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+      grid.classList.add('drop-valid');
+    };
+    const handleDragLeave = () => { grid.classList.remove('drop-valid', 'drop-invalid'); };
+
+    grid.addEventListener('dragover', handleDragOver);
+    grid.addEventListener('dragleave', handleDragLeave);
     grid.addEventListener('drop', handleDrop);
-    root.addEventListener('dragover', (ev) => { ev.preventDefault(); });
+    // Also accept drops on the whole window/root.
+    root.addEventListener('dragover', handleDragOver);
     root.addEventListener('drop', handleDrop);
 
     root.append(header, grid);
@@ -291,7 +344,6 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
   }
 
   async close(options: any = {}) {
-    // When closed directly, behave like inventory close guard.
     if (!options.force && this.hasItems()) {
       const ok = await this.confirmCloseIfNeeded();
       if (!ok) return this;
@@ -301,8 +353,6 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
   }
 
   setPosition(position: any = {}) {
-    // Ignore Foundry's regular drag positioning; only the inventory dock pass
-    // may move this window.
     if (!(this as any).__arpgDocking) return (this as any).position;
     return super.setPosition(position);
   }
@@ -312,7 +362,6 @@ export class TrashApp extends foundry.applications.api.ApplicationV2 {
     if (proto?._onRender) await proto._onRender.call(this, context, options);
     this.inventoryApp?._dockTrash?.();
 
-    // Block header dragging without disabling the close button.
     const header = (this.element as HTMLElement | null)?.querySelector('.window-header') as HTMLElement | null;
     if (header && !(this as any).__arpgHeaderPatched) {
       (this as any).__arpgHeaderPatched = true;

@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.27] - 2026-12-09
+
+### Fixed
+- Rebuilt trash window drop handling: resolves dragged items from drag state/last id/dataTransfer UUID, accepts drops on root/grid, and moves items via dedicated trash path so items can be staged reliably.
+- Trash close/delete confirmations use DialogV2 (with fallback), delete-all purges staged items, and closing trash with items asks before deleting.
+
 ## [0.10.26] - 2026-12-09
 
 ### Fixed
