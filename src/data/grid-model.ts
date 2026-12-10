@@ -410,7 +410,21 @@ export function normalizeActorInventory(raw: any, actorItemIds: any = [], settin
 export function getInventoryZone(inv: any, zoneId: string) {
   if (!inv) return null;
   if (zoneId === 'main') return inv;
-  if (zoneId === TRASH_ZONE_ID) return inv.trash ?? null;
+  if (zoneId === TRASH_ZONE_ID) {
+    if (!inv.trash || typeof inv.trash !== 'object') {
+      inv.trash = {
+        id: TRASH_ZONE_ID,
+        name: 'Trash',
+        capacity: { mode: 'grid', cols: TRASH_ZONE_COLS, rows: TRASH_ZONE_ROWS, maxWeight: 0 },
+        placements: {}
+      };
+    }
+    if (!inv.trash.placements || typeof inv.trash.placements !== 'object') inv.trash.placements = {};
+    inv.trash.capacity = inv.trash.capacity ?? { mode: 'grid', cols: TRASH_ZONE_COLS, rows: TRASH_ZONE_ROWS, maxWeight: 0 };
+    inv.trash.capacity.cols = TRASH_ZONE_COLS;
+    inv.trash.capacity.rows = TRASH_ZONE_ROWS;
+    return inv.trash;
+  }
   return inv.containers?.find((c: any) => c.id === zoneId) ?? null;
 }
 

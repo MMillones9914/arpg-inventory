@@ -1443,8 +1443,27 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       if (!cell) return;
       let draggedId = this.dragItemId ?? this._lastDragItemId;
       if (!draggedId) {
-        const plain = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
-        if (plain && this.actor?.items?.get?.(plain)) draggedId = plain;
+        const raw = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
+        if (raw) {
+          if (this.actor?.items?.get?.(raw)) draggedId = raw;
+          else {
+            try {
+              const j = JSON.parse(raw);
+              const cand = String(j?.id ?? j?._id ?? '').trim();
+              if (cand && this.actor?.items?.get?.(cand)) draggedId = cand;
+              const uuid = String(j?.uuid ?? '').trim();
+              if (!draggedId && uuid) {
+                const m = uuid.match(/Item\.([^\.]+)$/);
+                const id = m?.[1] ?? uuid.split('.').pop() ?? '';
+                if (id && this.actor?.items?.get?.(id)) draggedId = id;
+              }
+            } catch (_e) {
+              const m = raw.match(/Item\.([^\.]+)$/);
+              const id = m?.[1] ?? (raw.includes('.') ? raw.split('.').pop() : '');
+              if (id && this.actor?.items?.get?.(id)) draggedId = id;
+            }
+          }
+        }
       }
       if (draggedId) {
         this.dragItemId = draggedId;

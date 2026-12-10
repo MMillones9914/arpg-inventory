@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.36] - 2026-12-09
+
+### Fixed
+- Trash grid drop now also resolves dragged item IDs from JSON/UUID dataTransfer payloads (in addition to drag state fallback), making drops work when dragend timing clears state.
+
 ## [0.10.35] - 2026-12-09
 
 ### Fixed
