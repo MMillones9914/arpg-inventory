@@ -1138,27 +1138,82 @@
   border-color: #ff8a80;
 }
 
-.arpginv-trash-panel {
-  margin-top: 8px;
-  padding: 8px;
-  border: 1px solid var(--arpginv-frame-border);
-  border-radius: 6px;
-  background: var(--arpginv-surface-muted);
+.arpginv-trash-btn.is-active {
+  color: #ff8a80;
+  border-color: #ff8a80;
+  box-shadow: inset 0 0 6px rgba(255, 138, 128, 0.5);
 }
 
-.arpginv-trash-panel__header {
+/* Independent trash window (real ApplicationV2 window, 6x6 grid). */
+.arpg-trash-window .window-content {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.arpg-trash__root {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  margin-bottom: 8px;
-}
-
-.arpginv-trash-panel__title {
-  font-size: 12px;
-  font-weight: 700;
+  box-sizing: border-box;
+  padding: 8px;
+  min-height: 100%;
+  background: linear-gradient(var(--arpginv-surface-overlay, rgba(255, 255, 255, 0)), var(--arpginv-surface-overlay, rgba(255, 255, 255, 0))), var(--arpginv-bg-image, none), var(--arpginv-surface);
+  background-size: 100% 100%, auto 100%, auto;
+  background-position: center, center top, center;
+  background-repeat: no-repeat, no-repeat, no-repeat;
   color: var(--arpginv-text);
 }
 
-.arpginv-trash-panel__grid {
+.arpg-trash__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arpg-trash__hint {
+  flex: 1 1 auto;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--arpginv-info-muted);
+}
+
+.arpg-trash__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.arpg-trash__btn {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  cursor: pointer;
+  color: var(--arpginv-control-text);
+  background: var(--arpginv-control-bg);
+  border: 1px solid var(--arpginv-control-border);
+  border-radius: 3px;
+}
+
+.arpg-trash__btn:hover:not(:disabled) {
+  border-color: var(--arpginv-focus);
+  color: var(--arpginv-focus);
+}
+
+.arpg-trash__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.arpg-trash__delete:hover:not(:disabled) {
+  background: #c62828;
+  border-color: #ff8a80;
+  color: #fff;
+}
+
+.arpg-trash__grid {
   margin: 0 auto;
+}
+
+.arpg-trash__grid.drop-valid {
+  border-color: #4caf50;
+  box-shadow: 0 0 10px rgba(76, 175, 80, 0.7);
 }

@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.37 (fix crítico: items no quedan atrapados en trash; reparación automática de items dejados en trash por 0.10.35/0.10.36; trash como grid 6x6 integrado con misma lógica de inventario y drop robusto; fix warning dnd5e bonuses legacy; legibilidad ARPG Propiedades en dark; ventana no redimensionable; fondo claro más visible; fix tema/fondos en root; legibilidad buscador/filtros; shortcuts actualizados; organizador best-fit; rotación/auto-hueco y fixes de layout/render)._
+_Última actualización: 0.10.38 (papelera recreada como ventana independiente ApplicationV2 6x6; arrastrar dentro/fuera con la misma lógica del inventario; botones internos de devolver todo y borrar todo con confirmación; aviso al cerrar con items y borrado al aceptar; fallback de drop por dragend/posición final para drops entre ventanas; grid compartido con el inventario; fix warning dnd5e bonuses legacy; legibilidad ARPG Propiedades en dark; ventana principal no redimensionable; fondos por tema; buscador/filtros/shortcuts; organizador best-fit; rotación/auto-hueco)._

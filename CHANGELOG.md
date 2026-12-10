@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.38] - 2026-12-10
+
+### Added
+- Trash is a real independent ApplicationV2 window again (opens from the trash button) with its own fixed 6x6 grid.
+- Items can be dragged into the trash window from the inventory/equipment and dragged back out to the main grid, containers or equipment slots.
+- The window includes a "return all" button and a "delete all" button with a DialogV2 confirmation.
+- Closing the trash window while it has items now asks for confirmation: accepting deletes those items and closes, cancelling keeps the window open.
+- Closing the inventory while the trash window is open applies the same confirmation instead of silently discarding items.
+
+### Fixed
+- Cross-window drag & drop no longer depends on the `drop` event landing on the trash window: a dragend fallback based on the final pointer position resolves the destination (trash, grid cell, equipment slot or container tab) and prevents double moves.
+- The shared inventory grid builder now powers the trash grid, so placement, stacking, validation, rotation preview and drop-id resolution are identical in both windows.
+
 ## [Unreleased]
 
 ### Added

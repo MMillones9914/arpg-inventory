@@ -61,6 +61,7 @@ import {
   swapItems
 } from '../engine/grid-engine';
 import { sortZonePlacements, type SortableInventoryItem } from '../engine/inventory-sorter';
+import { TrashApp } from './trash-app';
 
 const CELL_SIZE = 34;
 const TWO_HANDS_ICON = 'icons/skills/melee/hand-grip-staff-blue.webp';
@@ -150,7 +151,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _uiKeyHandler: ((ev: KeyboardEvent) => void) | null = null;
   _tooltipEl: HTMLElement | null = null;
   _updateDragPreview: ((clientX: number, clientY: number) => void) | null = null;
-  showTrash = false;
+  trashApp: TrashApp | null = null;
+  _dragHandled = false;
+  _dragCanceled = false;
+  _lastPointer: { x: number; y: number } | null = null;
+  _dragPointerHandler: ((ev: DragEvent) => void) | null = null;
+  _dragEndHandler: ((ev: DragEvent) => void) | null = null;
+  _dragEndHandled = false;
 
   constructor(options: any = {}) {
     super(options);
@@ -1298,7 +1305,15 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         if (ev.code === 'Escape') target.blur();
         return;
       }
+      // The trash window has its own key handling (and its own close prompt).
+      const trashEl = this.trashApp?.rendered ? (this.trashApp.element as HTMLElement | null) : null;
+      if (trashEl && target && trashEl.contains(target)) return;
       if (ev.code === 'Escape') {
+        if (this.dragItemId) {
+          // Cancel the active drag instead of closing the window.
+          this._dragCanceled = true;
+          return;
+        }
         ev.preventDefault();
         this.close();
         return;
@@ -1440,6 +1455,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     grid.addEventListener('drop', async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      // Mark synchronously so the dragend fallback never applies the move twice.
+      this._dragHandled = true;
       this._clearDropHighlight(grid);
       const cell = this._cellFromPoint(grid, ev.clientX, ev.clientY);
       if (!cell) return;
@@ -1677,6 +1694,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       slotEl.addEventListener('drop', async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        this._dragHandled = true;
         await this._equipDragged(slot.id);
       });
       slotEl.addEventListener('click', (ev) => {
@@ -1748,6 +1766,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       btn.addEventListener('drop', async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        this._dragHandled = true;
         btn.classList.remove('arpginv-tab--drop-target');
         if (this.dragTabId) {
           const draggedTab = this.dragTabId;
@@ -1785,55 +1804,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     trashBtn.title = this._localize('ARPGINV.Trash.Toggle', 'Open trash');
     trashBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
     trashBtn.addEventListener('click', async (ev) => { ev.preventDefault(); ev.stopPropagation(); await this._toggleTrash(); });
+    trashBtn.classList.toggle('is-active', !!this.trashApp?.rendered);
     ux.appendChild(trashBtn);
-    // Trash panel: same grid logic, fixed 6x6, shown as extension of inventory.
     inventoryPane.replaceChildren(weaponBar, weightBar, tabs, ux, info, grid);
-
-    if (this.showTrash) {
-      const trashZone = getInventoryZone(inv, TRASH_ZONE_ID) ?? {
-        id: TRASH_ZONE_ID,
-        name: 'Trash',
-        capacity: { mode: 'grid', cols: 6, rows: 6, maxWeight: 0 },
-        placements: {}
-      };
-      const trashPanel = document.createElement('div');
-      trashPanel.className = 'arpginv-trash-panel';
-
-      const trashHeader = document.createElement('div');
-      trashHeader.className = 'arpginv-trash-panel__header';
-      const trashTitle = document.createElement('span');
-      trashTitle.className = 'arpginv-trash-panel__title';
-      trashTitle.innerHTML = `<i class="fa-solid fa-trash-can"></i> ${this._localize('ARPGINV.Trash.Title', 'Trash')} (6x6)`;
-      trashHeader.appendChild(trashTitle);
-      trashPanel.appendChild(trashHeader);
-
-      const trashGrid = this._buildGridElement(trashZone, inv, TRASH_ZONE_ID, false);
-      trashGrid.classList.add('arpginv-trash-panel__grid');
-      trashPanel.appendChild(trashGrid);
-
-      // Make the whole panel a drop target (forgiving).
-      trashPanel.addEventListener('dragover', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-      });
-      trashPanel.addEventListener('drop', async (ev) => {
-        // Grid handles precise drops; this catches drops on header/padding.
-        if ((ev.target as HTMLElement | null)?.closest?.('.arpginv-grid')) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        let draggedId = this.dragItemId ?? this._lastDragItemId;
-        if (!draggedId) {
-          const plain = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
-          if (plain && this.actor?.items?.get?.(plain)) draggedId = plain;
-        }
-        if (!draggedId) return;
-        this.dragItemId = draggedId;
-        await this._placeDraggedInZone(TRASH_ZONE_ID, 0, 0);
-      });
-
-      inventoryPane.appendChild(trashPanel);
-    }
 
     root.addEventListener('mouseover', (ev) => {
       const target = (ev.target as HTMLElement)?.closest<HTMLElement>('[data-item-id]');
@@ -1872,6 +1845,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this.dragSource = source;
     this.dragSplit = ev.shiftKey ? 'half' : ((ev.ctrlKey || ev.metaKey) ? 'one' : null);
     this._lastMouse = { x: ev.clientX, y: ev.clientY };
+    this._lastPointer = { x: ev.clientX, y: ev.clientY };
+    this._dragHandled = false;
+    this._dragCanceled = false;
     // Preserve current rotation for items already placed in a grid zone.
     this.dragRotated = false;
     try {
@@ -1901,16 +1877,127 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // Ensure app can receive key events during native drag.
     try { (this.element as HTMLElement | null)?.focus?.(); } catch (_e) {}
     this._attachDragRotateListener();
-    // Keep dragItemId through drop; _endDrag will clear on next tick.
-    target?.addEventListener('dragend', () => {
-      setTimeout(() => this._endDrag(), 0);
-    }, { once: true });
+    // Native drop is handled first when available. The dragend fallback moves
+    // the item only when no drop handler could intercept the gesture
+    // (cross-window drops between separate ApplicationV2 windows).
+    this._attachDragPointerTracker();
+  }
+
+  _attachDragPointerTracker() {
+    this._detachDragPointerTracker();
+    this._dragEndHandled = false;
+    this._dragPointerHandler = (ev: DragEvent) => {
+      if (!this.dragItemId) return;
+      this._lastPointer = { x: ev.clientX, y: ev.clientY };
+    };
+    // Capture phase so a framework/window handler cannot swallow dragend.
+    this._dragEndHandler = (ev: DragEvent) => {
+      if (this._dragEndHandled) return;
+      this._dragEndHandled = true;
+      this._handleDragEnd(ev);
+    };
+    document.addEventListener('dragover', this._dragPointerHandler, true);
+    document.addEventListener('dragend', this._dragEndHandler, true);
+  }
+
+  _detachDragPointerTracker() {
+    if (this._dragPointerHandler) {
+      document.removeEventListener('dragover', this._dragPointerHandler, true);
+      this._dragPointerHandler = null;
+    }
+    if (this._dragEndHandler) {
+      document.removeEventListener('dragend', this._dragEndHandler, true);
+      this._dragEndHandler = null;
+    }
+  }
+
+  _markDragHandled() {
+    this._dragHandled = true;
+  }
+
+  _pointInside(el: HTMLElement, x: number, y: number) {
+    const rect = el.getBoundingClientRect();
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  }
+
+  _handleDragEnd(ev: DragEvent) {
+    const hasCoords = Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)
+      && (ev.clientX !== 0 || ev.clientY !== 0);
+    const x = hasCoords ? ev.clientX : (this._lastPointer?.x ?? 0);
+    const y = hasCoords ? ev.clientY : (this._lastPointer?.y ?? 0);
+    const id = this.dragItemId ?? this._lastDragItemId;
+    // Delay lets a native drop handler (which is async due to saving) mark the
+    // gesture as handled before the fallback is considered.
+    setTimeout(() => {
+      void (async () => {
+        try {
+          if (id && !this._dragHandled && !this._dragCanceled) {
+            await this._resolveDragDropFallback(id, x, y);
+          }
+        } catch (e) {
+          warn('Drag drop fallback failed', e);
+        }
+        this._endDrag();
+      })();
+    }, 0);
+  }
+
+  /**
+   * Last-resort destination resolver for drags that never produced a `drop`
+   * event. It reads the pointer position from dragend and checks the trash
+   * window, inventory grid, equipment slots and container tabs.
+   */
+  async _resolveDragDropFallback(itemId: string, x: number, y: number): Promise<boolean> {
+    const trash = this.trashApp;
+    if (trash?.rendered) {
+      const trashEl = trash.element as HTMLElement | null;
+      if (trashEl && this._pointInside(trashEl, x, y)) {
+        const cell = trash._cellFromPoint(x, y);
+        return trash.moveItemToTrash(itemId, cell?.x ?? -1, cell?.y ?? -1);
+      }
+    }
+
+    const el = this.element as HTMLElement | null;
+    if (!this.rendered || !el || !this._pointInside(el, x, y)) return false;
+    this.dragItemId = itemId;
+    this._lastDragItemId = itemId;
+    this.dragSource = findItemLocation(getActorInventory(this.actor), itemId);
+    this._dragHandled = true;
+    const target = document.elementFromPoint(x, y) as HTMLElement | null;
+    if (!target) return false;
+
+    // Convenience: dropping an item on the trash button moves it to trash.
+    if (target.closest('.arpginv-trash-btn')) {
+      if (!this.trashApp?.rendered) {
+        this.trashApp = new TrashApp({ actor: this.actor, inventoryApp: this });
+        await this.trashApp.render(true);
+        this._dockTrash();
+      }
+      return this.trashApp.moveItemToTrash(itemId, -1, -1);
+    }
+
+    const slotEl = target.closest<HTMLElement>('[data-slot]');
+    if (slotEl?.dataset?.slot) return this._equipDragged(slotEl.dataset.slot);
+
+    const gridEl = target.closest<HTMLElement>('.arpginv-grid[data-zone-id]');
+    if (gridEl) {
+      const cell = this._cellFromPoint(gridEl, x, y);
+      if (cell) return this._placeDraggedInZone(gridEl.dataset.zoneId || 'main', cell.x, cell.y);
+    }
+
+    const tabEl = target.closest<HTMLElement>('.arpginv-tab[data-zone]');
+    if (tabEl?.dataset?.zone) return this._moveDraggedToZone(tabEl.dataset.zone);
+    return false;
   }
 
   _attachDragRotateListener() {
     this._detachDragRotateListener();
     this._dragKeyHandler = (ev: KeyboardEvent) => {
       if (!this.dragItemId) return;
+      if (ev.code === 'Escape' || ev.key === 'Escape') {
+        this._dragCanceled = true;
+        return;
+      }
       const isRotate = ev.code === 'KeyR' || ev.key === 'r' || ev.key === 'R';
       if (!isRotate) return;
       const item = this.actor?.items?.get?.(this.dragItemId);
@@ -1934,13 +2021,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // Keep lastDragItemId briefly so cross-window drops (trash) can resolve
     // even if dragend fires before drop.
     this._lastDragItemId = this.dragItemId ?? this._lastDragItemId ?? null;
-    const keep = this._lastDragItemId;
     this.dragItemId = null;
     this.dragRotated = false;
     this.dragSource = null;
     this.dragSplit = null;
     this._updateDragPreview = null;
     this._detachDragRotateListener();
+    this._detachDragPointerTracker();
     const grid = this.element?.querySelector('.arpginv-grid') as HTMLElement | null;
     if (grid) this._clearDropHighlight(grid);
     this.element?.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
@@ -2291,19 +2378,69 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     root.replaceChildren(element);
   }
 
+  /** Open/close the independent 6x6 trash window. */
   async _toggleTrash() {
-    // Trash is just an extra fixed 6x6 inventory zone shown as an extension panel.
-    this.showTrash = !this.showTrash;
-    this.render(true);
+    if (this.trashApp?.rendered) {
+      await this.trashApp.close();
+      return;
+    }
+    this.trashApp = new TrashApp({ actor: this.actor, inventoryApp: this });
+    await this.trashApp.render(true);
+    this._dockTrash();
+    const btn = (this.element as HTMLElement | null)?.querySelector('.arpginv-trash-btn');
+    btn?.classList.add('is-active');
+  }
+
+  /** Keep the trash window attached to the right edge of the inventory. */
+  _dockTrash() {
+    const trash = this.trashApp;
+    const invEl = this.element as HTMLElement | null;
+    const trashEl = trash?.element as HTMLElement | null;
+    if (!trash?.rendered || !invEl || !trashEl) return;
+    const invRect = invEl.getBoundingClientRect();
+    const trashRect = trashEl.getBoundingClientRect();
+    const width = Math.max(220, Math.round(trashRect.width || 250));
+    const height = Math.max(240, Math.round(trashRect.height || 360));
+    let left = Math.round(invRect.right + 10);
+    if (left + width > window.innerWidth - 8) {
+      left = Math.max(8, Math.round(invRect.left - width - 10));
+    }
+    let top = Math.round(invRect.top);
+    top = Math.min(Math.max(8, top), Math.max(8, window.innerHeight - height - 8));
+    try {
+      trash.setPosition({ left, top, width });
+    } catch (_e) { /* best effort */ }
+  }
+
+  _markTrashWindowRendered(app: TrashApp) {
+    this.trashApp = app;
+  }
+
+  _markTrashWindowClosed(app: TrashApp) {
+    if (this.trashApp === app) this.trashApp = null;
+    const btn = (this.element as HTMLElement | null)?.querySelector('.arpginv-trash-btn');
+    btn?.classList.remove('is-active');
   }
 
   async _onRender(context: any, options: any) {
     const onRender = (Object.getPrototypeOf(Object.getPrototypeOf(this)) as any)?._onRender;
     if (onRender) await onRender.call(this, context, options);
+    // Keep the trash window in sync with inventory changes (moves, deletes...).
+    if (this.trashApp?.rendered) {
+      try { await this.trashApp.render(true); } catch (_e) { /* best effort */ }
+    }
   }
 
   async close(options: any = {}) {
+    // Ask about trash contents before tearing anything down, so cancelling
+    // leaves the inventory fully functional.
+    if (this.trashApp?.rendered && !options?.force) {
+      const canClose = await this.trashApp.confirmCloseIfNeeded();
+      if (!canClose) return this;
+    }
+
     this._detachDragRotateListener();
+    this._detachDragPointerTracker();
     if (this._uiKeyHandler) {
       document.removeEventListener('keydown', this._uiKeyHandler);
       this._uiKeyHandler = null;
@@ -2312,6 +2449,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     this._tooltipEl?.remove();
     this._tooltipEl = null;
     this._endDrag();
+
+    if (this.trashApp?.rendered) {
+      await this.trashApp.close({ force: true });
+    }
+    this.trashApp = null;
+
     return super.close(options);
   }
 }
