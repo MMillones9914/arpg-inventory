@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.34] - 2026-12-09
+
+### Fixed
+- Integrated trash panel (6x6) now uses the same grid placement path as the main inventory and accepts drops reliably (drag id fallback on drop/end-drag timing).
+- Trash is treated as a built-in fixed zone (not a container tab) so items can be moved in/out like any other inventory grid.
+
 ## [0.10.33] - 2026-12-09
 
 ### Changed

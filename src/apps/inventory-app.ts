@@ -1432,7 +1432,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       this._clearDropHighlight(grid);
       const cell = this._cellFromPoint(grid, ev.clientX, ev.clientY);
       if (!cell) return;
-      if (this.dragItemId) {
+      const draggedId = this.dragItemId ?? this._lastDragItemId;
+      if (draggedId) {
+        this.dragItemId = draggedId;
         await this._placeDraggedInZone(zoneId, cell.x, cell.y);
         return;
       }
@@ -1818,7 +1820,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // Ensure app can receive key events during native drag.
     try { (this.element as HTMLElement | null)?.focus?.(); } catch (_e) {}
     this._attachDragRotateListener();
-    target?.addEventListener('dragend', () => this._endDrag(), { once: true });
+    // Keep dragItemId through drop; _endDrag will clear on next tick.
+    target?.addEventListener('dragend', () => {
+      setTimeout(() => this._endDrag(), 0);
+    }, { once: true });
   }
 
   _attachDragRotateListener() {
