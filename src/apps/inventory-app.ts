@@ -203,14 +203,16 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   /** Zone that owns an item according to dnd5e's real container field. */
   _itemZoneId(item: any, inv: any) {
     const id = String(item?.id ?? '');
-    // Trash is a real inventory zone in our model (extension panel). If the item
-    // is placed there, keep it there.
-    if (id && inv?.trash?.placements?.[id]) return TRASH_ZONE_ID;
-    // If item exists in any real container zone placement, prefer that.
-    for (const c of inv?.containers ?? []) {
-      if (c?.placements?.[id]) return String(c.id);
-    }
-    if (id && inv?.placements?.[id]) return 'main';
+    const inTrash = !!(id && inv?.trash?.placements?.[id]);
+    const inMain = !!(id && inv?.placements?.[id]);
+    const inContainer = (inv?.containers ?? []).find((c: any) => !!c?.placements?.[id]);
+    const inReal = inMain || !!inContainer;
+
+    // If an item exists in both trash and a real zone (stale bug), real zone wins.
+    if (inTrash && !inReal) return TRASH_ZONE_ID;
+    if (inContainer) return String(inContainer.id);
+    if (inMain) return 'main';
+
     const owner = itemContainerId(item);
     if (!owner || owner === id) return 'main';
     const container = inv?.containers?.find(
@@ -1485,6 +1487,29 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
 
     const inv = getActorInventory(this.actor);
+
+    // One-time repair for v0.10.35/0.10.36 bug: items could end up ONLY in trash.
+    // Move them back to main as unplaced so auto-place restores them.
+    if ((inv as any)._trashRestoreV01037 !== true) {
+      let repaired = false;
+      const trashPlacements = inv?.trash?.placements ?? {};
+      for (const [id, placement] of Object.entries(trashPlacements)) {
+        if (!placement) { delete trashPlacements[id]; continue; }
+        const inMain = !!inv.placements?.[id];
+        const inContainer = (inv.containers ?? []).some((c: any) => !!c?.placements?.[id]);
+        if (!inMain && !inContainer) {
+          inv.placements = inv.placements ?? {};
+          inv.placements[id] = null; // auto-place will find a cell
+          repaired = true;
+        }
+        delete trashPlacements[id];
+      }
+      (inv as any)._trashRestoreV01037 = true;
+      if (repaired || Object.keys(trashPlacements).length === 0) {
+        try { await this._saveInventory(inv); } catch (_e) {}
+      }
+    }
+
     await this._autoPlaceAll(inv);
     const zoneDefs = this._zoneDefs(inv);
     if (!zoneDefs.some((def) => def.id === this.activeZone && def.available)) this.activeZone = 'main';

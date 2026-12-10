@@ -154,23 +154,34 @@ function enforceFoundryPlacement(actor: any, inv: any, itemIds: string[]) {
       continue;
     }
 
-    const owner = itemContainerId(item);
-    const zoneId = owner && owner !== id && available.has(owner) ? owner : 'main';
-    const zone = getInventoryZone(inv, zoneId);
-    if (!zone) continue;
-    // Trash is a normal ARPG grid zone. If the item is currently placed in trash,
-    // keep it in trash (do not auto-move it to main/container).
-    if (inv.trash?.placements?.[id] && inv.trash) {
+    const inTrash = !!inv.trash?.placements?.[id];
+    const inMain = !!inv.placements?.[id];
+    const inContainerZone = (inv.containers ?? []).find((c: any) => !!c?.placements?.[id]);
+    const inRealZone = inMain || !!inContainerZone;
+
+    // Stale duplicate: if present in trash AND a real zone, real zone wins.
+    if (inTrash && inRealZone && inv.trash) {
+      delete inv.trash.placements[id];
+    }
+
+    // If the item is ONLY in trash, treat trash as its authoritative zone.
+    // (Trash is an internal ARPG grid zone, not a dnd5e container.)
+    if (!inRealZone && inv.trash?.placements?.[id] && inv.trash) {
       const kept = inv.trash.placements[id];
-      removeItemFromInventory(inv, id); // Also clears any stale equipment slot.
+      removeItemFromInventory(inv, id); // clears stale equipment/refs
       inv.trash.placements[id] = kept;
       continue;
     }
 
+    const owner = itemContainerId(item);
+    const zoneId = owner && owner !== id && available.has(owner) ? owner : 'main';
+    const zone = getInventoryZone(inv, zoneId);
+    if (!zone) continue;
+
     // Preserve placement only when it was already in the authoritative zone.
     // Cross-zone moves become unplaced in the target zone so auto-place can fit them.
     const kept = zone.placements?.[id] ?? null;
-    removeItemFromInventory(inv, id); // Also clears any stale equipment slot.
+    removeItemFromInventory(inv, id); // Also clears stale trash/equipment refs.
     zone.placements[id] = kept;
   }
 }

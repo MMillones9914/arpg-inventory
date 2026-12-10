@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.36 (papelera grid 6x6 integrado con misma lógica de inventario; drop robusto por dragend timing + id/uuid/json fallback; trash zona fija persistente en sync; fix warning dnd5e bonuses legacy; legibilidad ARPG Propiedades en dark; ventana no redimensionable; fondo claro más visible; fix tema/fondos en root; legibilidad buscador/filtros; shortcuts actualizados; organizador best-fit; rotación/auto-hueco y fixes de layout/render)._
+_Última actualización: 0.10.37 (fix crítico: items no quedan atrapados en trash; reparación automática de items dejados en trash por 0.10.35/0.10.36; trash como grid 6x6 integrado con misma lógica de inventario y drop robusto; fix warning dnd5e bonuses legacy; legibilidad ARPG Propiedades en dark; ventana no redimensionable; fondo claro más visible; fix tema/fondos en root; legibilidad buscador/filtros; shortcuts actualizados; organizador best-fit; rotación/auto-hueco y fixes de layout/render)._

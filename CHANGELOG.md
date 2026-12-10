@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.37] - 2026-12-09
+
+### Fixed
+- Fixed critical bug where items moved to the trash panel could get stuck there (and/or appear missing from main inventory) due to trash zone being treated as sticky over real zones. Real inventory zones now win on stale duplicates; trash only keeps items that are exclusively in trash.
+- Added one-time repair on inventory render to restore items left only in trash by v0.10.35/0.10.36 back to the main inventory (auto-placed).
+- Trash panel remains an integrated 6x6 grid using the same drag/drop placement logic as the main inventory, with drop ID fallbacks for dragend timing.
+
 ## [0.10.36] - 2026-12-09
 
 ### Fixed
