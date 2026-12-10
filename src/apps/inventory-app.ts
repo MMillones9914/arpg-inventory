@@ -202,9 +202,17 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   /** Zone that owns an item according to dnd5e's real container field. */
   _itemZoneId(item: any, inv: any) {
-    if (inv?.trash?.placements?.[String(item?.id)]) return 'trash';
+    const id = String(item?.id ?? '');
+    // Trash is a real inventory zone in our model (extension panel). If the item
+    // is placed there, keep it there.
+    if (id && inv?.trash?.placements?.[id]) return TRASH_ZONE_ID;
+    // If item exists in any real container zone placement, prefer that.
+    for (const c of inv?.containers ?? []) {
+      if (c?.placements?.[id]) return String(c.id);
+    }
+    if (id && inv?.placements?.[id]) return 'main';
     const owner = itemContainerId(item);
-    if (!owner || owner === String(item?.id)) return 'main';
+    if (!owner || owner === id) return 'main';
     const container = inv?.containers?.find(
       (zone: any) => String(zone.id) === owner && zone.available !== false
     );
@@ -224,8 +232,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       changes['system.equipped'] = false;
     }
     if (this._supportsItemField(item, 'container')) {
-      // Trash is a staging zone, not a real dnd5e container.
-      const containerId = (zoneId === 'main' || zoneId === 'trash') ? null : zoneId;
+      // Trash is an internal ARPG zone (not a real dnd5e container item).
+      const containerId = (zoneId === 'main' || zoneId === TRASH_ZONE_ID) ? null : zoneId;
       if (itemContainerId(item) !== containerId) changes['system.container'] = containerId;
     }
     if (!Object.keys(changes).length) return;
@@ -1345,6 +1353,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const grid = document.createElement('div');
     grid.className = 'arpginv-grid';
     if (zoneId === TRASH_ZONE_ID) grid.classList.add('arpginv-grid--trash');
+    grid.style.pointerEvents = 'auto';
     grid.style.gridTemplateColumns = `repeat(${zone.capacity.cols}, ${CELL_SIZE}px)`;
     grid.style.gridTemplateRows = `repeat(${zone.capacity.rows}, ${CELL_SIZE}px)`;
     grid.dataset.cols = String(zone.capacity.cols);
@@ -1432,7 +1441,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       this._clearDropHighlight(grid);
       const cell = this._cellFromPoint(grid, ev.clientX, ev.clientY);
       if (!cell) return;
-      const draggedId = this.dragItemId ?? this._lastDragItemId;
+      let draggedId = this.dragItemId ?? this._lastDragItemId;
+      if (!draggedId) {
+        const plain = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
+        if (plain && this.actor?.items?.get?.(plain)) draggedId = plain;
+      }
       if (draggedId) {
         this.dragItemId = draggedId;
         await this._placeDraggedInZone(zoneId, cell.x, cell.y);
@@ -1733,7 +1746,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     inventoryPane.replaceChildren(weaponBar, weightBar, tabs, ux, info, grid);
 
     if (this.showTrash) {
-      const trashZone = getInventoryZone(inv, TRASH_ZONE_ID);
+      const trashZone = getInventoryZone(inv, TRASH_ZONE_ID) ?? {
+        id: TRASH_ZONE_ID,
+        name: 'Trash',
+        capacity: { mode: 'grid', cols: 6, rows: 6, maxWeight: 0 },
+        placements: {}
+      };
       const trashPanel = document.createElement('div');
       trashPanel.className = 'arpginv-trash-panel';
 
@@ -1745,11 +1763,30 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       trashHeader.appendChild(trashTitle);
       trashPanel.appendChild(trashHeader);
 
-      if (trashZone) {
-        const trashGrid = this._buildGridElement(trashZone, inv, TRASH_ZONE_ID, false);
-        trashGrid.classList.add('arpginv-trash-panel__grid');
-        trashPanel.appendChild(trashGrid);
-      }
+      const trashGrid = this._buildGridElement(trashZone, inv, TRASH_ZONE_ID, false);
+      trashGrid.classList.add('arpginv-trash-panel__grid');
+      trashPanel.appendChild(trashGrid);
+
+      // Make the whole panel a drop target (forgiving).
+      trashPanel.addEventListener('dragover', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+      });
+      trashPanel.addEventListener('drop', async (ev) => {
+        // Grid handles precise drops; this catches drops on header/padding.
+        if ((ev.target as HTMLElement | null)?.closest?.('.arpginv-grid')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        let draggedId = this.dragItemId ?? this._lastDragItemId;
+        if (!draggedId) {
+          const plain = String(ev.dataTransfer?.getData('text/plain') ?? '').trim();
+          if (plain && this.actor?.items?.get?.(plain)) draggedId = plain;
+        }
+        if (!draggedId) return;
+        this.dragItemId = draggedId;
+        await this._placeDraggedInZone(TRASH_ZONE_ID, 0, 0);
+      });
 
       inventoryPane.appendChild(trashPanel);
     }
@@ -1950,10 +1987,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         return false;
       }
     }
-    const sourceId = this.dragItemId;
+    const sourceId = this.dragItemId ?? this._lastDragItemId;
     if (!sourceId) return false;
     const sourceItem = this.actor?.items?.get?.(sourceId);
     if (!sourceItem || !isInventoryItem(sourceItem)) return false;
+    this.dragItemId = sourceId;
 
     // Shift or Ctrl drag splits a new stack off the source; only the new stack
     // is dragged, so the original keeps the remainder in its original cell.

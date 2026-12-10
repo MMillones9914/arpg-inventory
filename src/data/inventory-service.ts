@@ -158,22 +158,20 @@ function enforceFoundryPlacement(actor: any, inv: any, itemIds: string[]) {
     const zoneId = owner && owner !== id && available.has(owner) ? owner : 'main';
     const zone = getInventoryZone(inv, zoneId);
     if (!zone) continue;
-    const inTrash = !!inv.trash?.placements?.[id];
-    const inRealZone = !!inv.placements?.[id]
-      || (inv.containers ?? []).some((c: any) => !!c.placements?.[id]);
-    // Trash is sticky only when the item has no real placement elsewhere.
-    // If it exists in any real grid zone, the move out of trash wins.
-    if (inTrash && !inRealZone && inv.trash) {
+    // Trash is a normal ARPG grid zone. If the item is currently placed in trash,
+    // keep it in trash (do not auto-move it to main/container).
+    if (inv.trash?.placements?.[id] && inv.trash) {
       const kept = inv.trash.placements[id];
       removeItemFromInventory(inv, id); // Also clears any stale equipment slot.
       inv.trash.placements[id] = kept;
-    } else {
-      // Preserve placement only when it was already in the authoritative zone.
-      // Cross-zone moves (including from trash) become unplaced in the target zone.
-      const kept = zone.placements?.[id] ?? null;
-      removeItemFromInventory(inv, id); // Also clears any stale equipment slot.
-      zone.placements[id] = kept;
+      continue;
     }
+
+    // Preserve placement only when it was already in the authoritative zone.
+    // Cross-zone moves become unplaced in the target zone so auto-place can fit them.
+    const kept = zone.placements?.[id] ?? null;
+    removeItemFromInventory(inv, id); // Also clears any stale equipment slot.
+    zone.placements[id] = kept;
   }
 }
 

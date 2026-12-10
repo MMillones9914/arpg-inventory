@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.35] - 2026-12-09
+
+### Fixed
+- Rebuilt trash as a plain 6x6 inventory grid panel (same grid builder/placement logic as main inventory), removing the old trash-window approach entirely.
+- Fixed drop reliability: dragend/drop timing fallback (`dragItemId`/`_lastDragItemId`/dataTransfer id) and trash treated as a built-in fixed zone (not container tab).
+- Fixed service sync so items placed in trash stay in trash (no auto-move back to main/container).
+
 ## [0.10.34] - 2026-12-09
 
 ### Fixed
