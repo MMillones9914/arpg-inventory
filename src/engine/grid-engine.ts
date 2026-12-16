@@ -21,24 +21,33 @@ export function occupiedCells(x, y, grid, rotated = false) {
   return cells;
 }
 
-export function createGridState(cols, rows) {
-  return { cols, rows, cells: {}, placements: {} };
+export function createGridState(cols: number, rows: number, enabledCells?: number): any {
+  const total = cols * rows;
+  const enabled = Number.isFinite(enabledCells) ? Math.max(0, Math.min(total, Math.floor(enabledCells as number))) : total;
+  return { cols, rows, enabledCells: enabled, cells: {}, placements: {} };
 }
 
-export function canPlace(state, grid, x, y, rotated = false) {
+function isCellEnabled(state: any, x: number, y: number) {
+  const enabled = Number.isFinite(state?.enabledCells) ? state.enabledCells : (state.cols * state.rows);
+  const index = y * state.cols + x;
+  return index >= 0 && index < enabled;
+}
+
+export function canPlace(state: any, grid: any, x: number, y: number, rotated = false) {
   const { w, h } = dimensions(grid, rotated);
   if (x < 0 || y < 0 || x + w > state.cols || y + h > state.rows) return false;
   const cells = occupiedCells(x, y, grid, rotated);
-  return cells.every((c) => !state.cells[cellKey(c.x, c.y)]);
+  return cells.every((c) => isCellEnabled(state, c.x, c.y) && !state.cells[cellKey(c.x, c.y)]);
 }
 
 export function placeItem(state, token, x, y, rotated = false) {
   if (!canPlace(state, token.grid, x, y, rotated)) return null;
   const { w, h } = dimensions(token.grid, rotated);
   const cells = occupiedCells(x, y, token.grid, rotated);
-  const next = {
+  const next: any = {
     cols: state.cols,
     rows: state.rows,
+    enabledCells: Number.isFinite((state as any).enabledCells) ? (state as any).enabledCells : state.cols * state.rows,
     cells: { ...state.cells },
     placements: { ...state.placements }
   };
@@ -107,9 +116,10 @@ export function swapItems(state, firstId, secondId, firstMove: any = {}) {
 export function removeItem(state, id) {
   const placement = state.placements[id];
   if (!placement) return state;
-  const next = {
+  const next: any = {
     cols: state.cols,
     rows: state.rows,
+    enabledCells: Number.isFinite((state as any).enabledCells) ? (state as any).enabledCells : state.cols * state.rows,
     cells: { ...state.cells },
     placements: { ...state.placements }
   };
@@ -168,9 +178,10 @@ export function placeOrStack(state, token, x, y, rotated = false) {
   const moved = Math.min(room, incoming);
   const leftover = incoming - moved;
 
-  const next = {
+  const next: any = {
     cols: state.cols,
     rows: state.rows,
+    enabledCells: Number.isFinite((state as any).enabledCells) ? (state as any).enabledCells : state.cols * state.rows,
     cells: { ...state.cells },
     placements: { ...state.placements }
   };

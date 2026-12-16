@@ -53,7 +53,9 @@ export function squareGrid(spaces: number): { cols: number; rows: number } {
 /** How many 4 lb spaces a declared carry weight provides. */
 export function spacesFromWeight(maxWeight: any): number {
   const pounds = finitePositive(maxWeight);
-  return pounds === null ? 0 : Math.floor(pounds / POUNDS_PER_SPACE);
+  if (pounds === null) return 0;
+  // Exact: 210/4 = 52.5 => 53 spaces (last row gets 3). Never round up to a full row.
+  return Math.max(1, Math.ceil(pounds / POUNDS_PER_SPACE));
 }
 
 /** A count container holds one stack of its contents, sized for that item. */
@@ -86,8 +88,10 @@ export function containerSpaces(item: any): {
       ? toPounds(Number(fromDescription[1]), fromDescription[2])
       : POUNDS_PER_SPACE;
 
-  const spaces = Math.max(1, Math.floor(pounds / POUNDS_PER_SPACE));
-  return { spaces, mode: 'weight', maxWeight: spaces * POUNDS_PER_SPACE, maxCount: 0 };
+  const spaces = Math.max(1, Math.ceil(pounds / POUNDS_PER_SPACE));
+  // Keep the declared carry weight as the real weight limit; spaces are the exact
+  // number of usable 4-lb cells (rounded up only for the fractional remainder).
+  return { spaces, mode: 'weight', maxWeight: pounds, maxCount: 0 };
 }
 
 /** Full grid capacity derived from a dnd5e container item. */

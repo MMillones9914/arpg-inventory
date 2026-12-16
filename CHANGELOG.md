@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.40] - 2026-12-16
+
+### Fixed
+- Inventory capacity is now exact in usable squares (no full-row rounding): `spaces = ceil(maxWeight / 4)`. Example: STR 14 => 210 lb => 53 squares (last row 3 usable), 180 lb => 45 squares (last row 5 usable, not 50).
+- The grid renders/validates only enabled cells for the last partial row; placement, drag preview, auto-place and sort all respect the exact cell limit.
+- Container weight-capacity keeps the real declared weight limit while exposing exact usable spaces.
+
 ## [0.10.39] - 2026-12-16
 
 ### Fixed

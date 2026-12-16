@@ -152,8 +152,8 @@ function findSpot(state: any, item: SortableInventoryItem) {
   return best;
 }
 
-function pack(items: SortableInventoryItem[], cols: number, rows: number): SortedPlacements | null {
-  let state = createGridState(cols, rows);
+function pack(items: SortableInventoryItem[], cols: number, rows: number, enabledCells?: number): SortedPlacements | null {
+  let state = createGridState(cols, rows, enabledCells);
   for (const item of items) {
     const spot = findSpot(state, item);
     if (!spot) return null;
@@ -181,7 +181,8 @@ function pack(items: SortableInventoryItem[], cols: number, rows: number): Sorte
 export function sortZonePlacements(
   items: SortableInventoryItem[],
   cols: number,
-  rows: number
+  rows: number,
+  enabledCells?: number
 ): SortedPlacements | null {
   if (!items.length) return {};
   const source = items.filter((item) => item && item.id && item.grid);

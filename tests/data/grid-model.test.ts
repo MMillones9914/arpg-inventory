@@ -156,9 +156,9 @@ describe('grid-model', () => {
   });
 
   it('normalizes capacity values saved as strings', () => {
-    // 250 lb / 4 = 62 spaces -> 10 columns, 7 rows.
-    expect(normalizeCapacity({ mode: 'strength', cols: '8', rows: '4', maxWeight: '250' }))
-      .toEqual({ mode: 'strength', cols: 10, rows: 7, maxWeight: 250, spaces: 62 });
+    // 250 lb / 4 = 62.5 => 63 spaces (exact, last row partial) -> 10 columns, 7 rows.
+    expect(normalizeCapacity({ mode: 'strength', cols: '8', rows: '4', maxWeight: '250' }, {}, 10))
+      .toEqual({ mode: 'strength', cols: 10, rows: 7, maxWeight: 250, spaces: 63 });
   });
 
   it('derives one cell per 4 lb of carry weight', () => {
@@ -170,6 +170,17 @@ describe('grid-model', () => {
     });
     expect(normalizeCapacity({ maxWeight: 0, cols: 4, rows: 3 })).toMatchObject({
       cols: 4, rows: 3, spaces: 12
+    });
+  });
+
+  it('gives exact usable cells for fractional strength capacity (no full-row rounding)', () => {
+    // 14 STR => 210 lb => 210/4 = 52.5 => 53 spaces; last row has 3 usable cells.
+    expect(normalizeCapacity({ mode: 'strength', maxWeight: 210 }, {}, 10)).toEqual({
+      mode: 'strength', cols: 10, rows: 6, maxWeight: 210, spaces: 53
+    });
+    // 180 lb => 45 spaces; last row has 5 usable cells (NOT 50).
+    expect(normalizeCapacity({ mode: 'strength', maxWeight: 180 }, {}, 10)).toEqual({
+      mode: 'strength', cols: 10, rows: 5, maxWeight: 180, spaces: 45
     });
   });
 

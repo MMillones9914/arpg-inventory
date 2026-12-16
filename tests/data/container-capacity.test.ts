@@ -31,7 +31,7 @@ describe('container capacity', () => {
   });
 
   it('reads legacy weight and count capacities', () => {
-    expect(containerSpaces({ system: { capacity: { type: 'weight', value: 30 } } }).spaces).toBe(7);
+    expect(containerSpaces({ system: { capacity: { type: 'weight', value: 30 } } }).spaces).toBe(8);
     expect(containerSpaces({ system: { capacity: { type: 'items', value: 20 } } })).toEqual({
       spaces: 1, mode: 'count', maxWeight: 0, maxCount: 20
     });

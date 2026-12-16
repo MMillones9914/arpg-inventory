@@ -682,7 +682,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   /** Build an engine state for one zone and repair invalid placements in memory. */
   _buildEngineState(zone: any) {
-    let state = createGridState(zone.capacity.cols, zone.capacity.rows);
+    let state = createGridState(zone.capacity.cols, zone.capacity.rows, zone.capacity?.spaces);
     for (const itemId of Object.keys(zone.placements)) {
       const p = this._normalizePlacement(itemId, zone);
       if (!p) continue;
@@ -821,7 +821,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           preferredRotated: placement.rotated === true
         });
       }
-      const placements = sortZonePlacements(items, zone.capacity.cols, zone.capacity.rows);
+      const placements = sortZonePlacements(items, zone.capacity.cols, zone.capacity.rows, zone.capacity?.spaces);
       if (!placements) {
         ui.notifications?.warn?.(this._localize(
           'ARPGINV.App.CannotSort',
@@ -1369,8 +1369,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     grid.dataset.rows = String(zone.capacity.rows);
     grid.dataset.zoneId = zoneId;
 
+    const total = zone.capacity.cols * zone.capacity.rows;
+    const enabled = Math.max(0, Math.min(total, Number.isFinite(zone.capacity?.spaces) ? Math.floor(zone.capacity.spaces) : total));
     for (let y = 0; y < zone.capacity.rows; y++) {
       for (let x = 0; x < zone.capacity.cols; x++) {
+        const index = y * zone.capacity.cols + x;
+        if (index >= enabled) continue; // exact capacity: no phantom cells
         const cell = document.createElement('div');
         cell.className = 'arpginv-cell';
         cell.dataset.x = String(x);
@@ -1756,7 +1760,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const info = document.createElement('div');
     info.className = 'arpginv-zone-info';
     const usedCells = zoneUsedCells(zone);
-    const totalCells = zone.capacity.cols * zone.capacity.rows;
+    const totalCells = Math.max(0, Math.min(zone.capacity.cols * zone.capacity.rows,
+      Number.isFinite(zone.capacity?.spaces) ? Math.floor(zone.capacity.spaces) : zone.capacity.cols * zone.capacity.rows));
     const zoneLoad = zoneWeight(this.actor, zone);
     const capacityLabel = zone.capacity.mode === 'count'
       ? `Loaded ${Object.values(zone.placements).reduce(
@@ -2269,8 +2274,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const cells = grid.querySelectorAll<HTMLElement>('.arpginv-cell');
     if (!cells.length) return null;
     const first = cells[0].getBoundingClientRect();
-    const nextX = cells[1]?.getBoundingClientRect();
-    const nextY = cells[cols]?.getBoundingClientRect();
+    // find a cell in next column/row (last row may be partial)
+    const secondSameRow = Array.from(cells).find((c) => Number(c.dataset.y) === 0 && Number(c.dataset.x) === 1);
+    const firstNextRow = Array.from(cells).find((c) => Number(c.dataset.y) === 1 && Number(c.dataset.x) === 0);
+    const nextX = secondSameRow?.getBoundingClientRect();
+    const nextY = firstNextRow?.getBoundingClientRect();
     return pointToCell({
       left: first.left,
       top: first.top,

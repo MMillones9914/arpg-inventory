@@ -190,7 +190,8 @@ function enforceFoundryPlacement(actor: any, inv: any, itemIds: string[]) {
 function reflowZonePlacements(actor: any, zone: any) {
   const cols = zone.capacity.cols;
   const rows = zone.capacity.rows;
-  let state = createGridState(cols, rows);
+  const enabled = Math.max(0, Math.min(cols * rows, Number(zone?.capacity?.spaces ?? cols * rows)));
+  let state = createGridState(cols, rows, enabled);
   const placements: Record<string, any> = {};
   for (const [id, raw] of Object.entries(zone.placements ?? {})) {
     if (!raw) continue;
