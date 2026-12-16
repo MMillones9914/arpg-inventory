@@ -43,6 +43,7 @@ import {
 import { containerPlaceholder, slotPlaceholder, zonePlaceholder } from '../data/placeholders';
 import { isContainerItem } from '../data/containers';
 import { isInventoryItem } from '../data/inventory-items';
+import { COIN_KEYS, coinGridForAmount, coinKeyFromVirtualId, coinVirtualId, getActorCurrencyAmount, isCoinVirtualId, normalizeCoinConfig, readActorCurrency, type CoinConfigMap, type CoinKey } from '../data/coins';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
@@ -51,6 +52,7 @@ import { deleteItems, flushItemUpdates, mergeItemUpdate } from '../utils/item-up
 import { pointToCell } from '../engine/grid-geometry';
 import {
   createGridState,
+  canPlace,
   itemIdAt,
   placeItem,
   removeItem,
@@ -233,6 +235,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   /** Collect a grid move on the Foundry item: unequipped and in the right zone. */
   _syncItemPlacement(item: any, zoneId: string, updates?: Map<string, any>) {
     if (!item || !this.editable) return;
+    if (this._isCoinId(item?.id)) return;
     const changes: any = {};
     if (this._supportsItemField(item, 'equipped') && item.system.equipped === true) {
       changes['system.equipped'] = false;
@@ -659,6 +662,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   /** Effective (already swapped) dimensions for an item in the current drag state. */
   _effectiveGrid(item: any, rotated = false) {
+    if (this._isCoinId(item?.id) || this._isCoinId(item)) {
+      const id = typeof item === 'string' ? item : item?.id;
+      const coin = this._coinTokens().find((c: any) => c.id === id);
+      const g = coin?.grid ?? { w: 1, h: 1, rotatable: false };
+      return { w: g.w, h: g.h, rotatable: false };
+    }
     const base = getItemGrid(item);
     const swap = !!rotated && base.rotatable;
     return {
@@ -680,15 +689,86 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     );
   }
 
+  _coinConfig(): CoinConfigMap {
+    try { return normalizeCoinConfig((game as any).settings?.get?.(MODULE_ID, 'coinConfig')); }
+    catch (_e) { return normalizeCoinConfig(null); }
+  }
+
+  _coinTokens() {
+    const cfg = this._coinConfig();
+    const currency = readActorCurrency(this.actor);
+    const tokens: any[] = [];
+    for (const key of COIN_KEYS) {
+      const c = cfg[key];
+      const amount = Number(currency[key] ?? 0) || 0;
+      if (!c?.enabled || amount <= 0) continue;
+      const grid = coinGridForAmount(c, amount);
+      tokens.push({
+        id: coinVirtualId(key), key, name: c.name, img: c.img, amount,
+        grid: { w: grid.w, h: grid.h, rotatable: false },
+        stack: { current: amount, max: amount }
+      });
+    }
+    return tokens;
+  }
+
+  _isCoinId(id: any) { return isCoinVirtualId(id); }
+
+  _normalizeCoinPlacement(itemId: string, zone: any, token: any) {
+    const raw = zone?.placements?.[itemId];
+    if (!raw) return null;
+    return normalizePlacement(raw, token.grid, zone.capacity.cols, zone.capacity.rows);
+  }
+
+  _buildMainEngineState(inv: any) {
+    let state = createGridState(inv.capacity.cols, inv.capacity.rows, inv.capacity?.spaces);
+    for (const itemId of Object.keys(inv.placements ?? {})) {
+      if (this._isCoinId(itemId)) continue;
+      const p = this._normalizePlacement(itemId, inv);
+      const item = this.actor?.items?.get?.(itemId);
+      if (!p || !item) { inv.placements[itemId] = null; continue; }
+      const stack = this._zoneStack(item, inv);
+      const token = { id: itemId, grid: { w: p.w, h: p.h, rotatable: getItemGrid(item).rotatable }, stack, stackKey: p.stackKey ?? item.name };
+      const placed = placeItem(state, token, p.x, p.y, false);
+      if (placed) { state = placed; state.placements[itemId].rotated = p.rotated === true; }
+      else inv.placements[itemId] = null;
+    }
+    for (const coin of this._coinTokens()) {
+      const p = this._normalizeCoinPlacement(coin.id, inv, coin);
+      const token = { id: coin.id, grid: coin.grid, stack: coin.stack, stackKey: `coin:${coin.key}` };
+      let placed: any = null;
+      if (p && canPlace(state, coin.grid, p.x, p.y, false)) {
+        placed = placeItem(state, token, p.x, p.y, false);
+      } else {
+        const spot = findFirstAvailable(state, coin.grid, false);
+        if (spot) placed = placeItem(state, token, spot.x, spot.y, false);
+      }
+      if (placed) {
+        state = placed;
+        inv.placements[coin.id] = { x: placed.placements[coin.id].x, y: placed.placements[coin.id].y, w: placed.placements[coin.id].w, h: placed.placements[coin.id].h, rotated: false, stackKey: `coin:${coin.key}`, stack: coin.stack };
+      } else {
+        inv.placements[coin.id] = null;
+      }
+    }
+    const active = new Set(this._coinTokens().map((c: any) => c.id));
+    for (const id of Object.keys(inv.placements ?? {})) {
+      if (this._isCoinId(id) && !active.has(id)) delete inv.placements[id];
+    }
+    return state;
+  }
+
   /** Build an engine state for one zone and repair invalid placements in memory. */
   _buildEngineState(zone: any) {
+    // Main/root zone uses coin-aware state.
+    if (zone && Array.isArray((zone as any).containers) && zone.capacity && zone.placements) {
+      return this._buildMainEngineState(zone);
+    }
     let state = createGridState(zone.capacity.cols, zone.capacity.rows, zone.capacity?.spaces);
-    for (const itemId of Object.keys(zone.placements)) {
+    for (const itemId of Object.keys(zone.placements ?? {})) {
+      if (this._isCoinId(itemId)) { delete zone.placements[itemId]; continue; }
       const p = this._normalizePlacement(itemId, zone);
       if (!p) continue;
       const item = this.actor?.items?.get?.(itemId);
-      // Placement stores effective w/h; engine expects base grid+rotated. Since
-      // we store effective dims, pass rotated=false and preserve rotated flag.
       const token = {
         id: itemId,
         grid: { w: p.w, h: p.h, rotatable: true },
@@ -806,6 +886,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const items: SortableInventoryItem[] = [];
       for (const itemId of Object.keys(zone.placements ?? {})) {
         if (!zone.placements[itemId]) continue;
+        if (this._isCoinId(itemId)) continue; // coins are auto-placed by amount/size
         const item = this.actor?.items?.get?.(itemId);
         if (!item || !isInventoryItem(item)) continue;
         const placement = this._normalizePlacement(itemId, zone);
@@ -1385,6 +1466,36 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       }
     }
 
+    // Render coins in main grid (virtual items backed by actor.system.currency)
+    if (zoneId === 'main') {
+      for (const coin of this._coinTokens()) {
+        const p = zone.placements?.[coin.id];
+        if (!p) continue;
+        const el = document.createElement('div');
+        el.className = 'arpginv-item arpginv-item--coin rarity-common';
+        el.draggable = this.editable;
+        el.dataset.itemId = coin.id;
+        el.style.gridColumn = `${p.x + 1} / span ${p.w}`;
+        el.style.gridRow = `${p.y + 1} / span ${p.h}`;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', `${coin.name}: ${coin.amount}`);
+        const img = document.createElement('img');
+        img.src = coin.img;
+        img.draggable = false;
+        img.style.pointerEvents = 'none';
+        (img as any).onerror = () => { img.src = 'icons/svg/coins.svg'; };
+        el.appendChild(img);
+        const qty = document.createElement('span');
+        qty.className = 'arpginv-stack';
+        qty.textContent = String(coin.amount);
+        el.appendChild(qty);
+        const source = { kind: 'main', zoneId: 'main' };
+        el.addEventListener('dragstart', (ev) => this._beginDrag(ev, coin.id, source));
+        grid.appendChild(el);
+      }
+    }
+
     for (const item of this.actor.items ?? []) {
       if (!isInventoryItem(item)) continue;
       const p = this._normalizePlacement(item.id, zone);
@@ -1410,22 +1521,28 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       this._lastMouse = { x: clientX, y: clientY };
       if (!this.dragItemId) return;
       const cell = this._cellFromPoint(grid, clientX, clientY);
-      const item = this.actor?.items?.get?.(this.dragItemId);
+      const item = this._isCoinId(this.dragItemId)
+        ? this._coinTokens().find((c: any) => c.id === this.dragItemId)
+        : this.actor?.items?.get?.(this.dragItemId);
       if (!cell || !item) {
         this._clearDropHighlight(grid);
         return;
       }
-      const gridDims = this._effectiveGrid(item, this.dragRotated);
-      const baseGrid = getItemGrid(item);
-      const state = this._buildEngineState(zone);
+      const gridDims = this._isCoinId(this.dragItemId)
+        ? { w: (item as any).grid.w, h: (item as any).grid.h, rotatable: false }
+        : this._effectiveGrid(item, this.dragRotated);
+      const baseGrid = this._isCoinId(this.dragItemId)
+        ? (item as any).grid
+        : getItemGrid(item);
+      const state = (zoneId === 'main') ? this._buildMainEngineState(zone) : this._buildEngineState(zone);
       const working = zone.placements[this.dragItemId]
         ? removeItem(state, this.dragItemId)
         : state;
       const token = {
         id: this.dragItemId,
         grid: baseGrid,
-        stack: this._zoneStack(item, zone),
-        stackKey: item.name
+        stack: this._isCoinId(this.dragItemId) ? (item as any).stack : this._zoneStack(item, zone),
+        stackKey: this._isCoinId(this.dragItemId) ? `coin:${(item as any).key}` : item.name
       };
       const placed = placeOrStack(working, token, cell.x, cell.y, this.dragRotated);
       const swap = placed ? null : this._bagSwap(
@@ -1505,6 +1622,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // migration has already run in v0.10.37 and must never touch live trash.
 
     await this._autoPlaceAll(inv);
+    // Ensure coins are placed in main grid (virtual items).
+    this._buildMainEngineState(inv);
+    await setActorInventory(this.actor, inv);
+
     const zoneDefs = this._zoneDefs(inv);
     if (!zoneDefs.some((def) => def.id === this.activeZone && def.available)) this.activeZone = 'main';
     const zone = getInventoryZone(inv, this.activeZone) ?? inv;
@@ -1796,6 +1917,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       if (source?.closest('.arpginv-slot__hands-toggle')) return;
       const target = source?.closest<HTMLElement>('[data-item-id]');
       if (!target || !root.contains(target)) return;
+      if (this._isCoinId(target.dataset.itemId)) return;
       ev.preventDefault();
       ev.stopPropagation();
       void this._openItemSheet(target.dataset.itemId);
@@ -2067,6 +2189,36 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     const sourceId = this.dragItemId ?? this._lastDragItemId;
     if (!sourceId) return false;
+
+    // Coins are virtual main-grid items (actor currency).
+    if (this._isCoinId(sourceId)) {
+      if (zoneId !== 'main') {
+        ui.notifications?.warn('Las monedas solo pueden ir en el inventario principal.');
+        playInventorySound('invalid');
+        return false;
+      }
+      const inv = getActorInventory(this.actor);
+      const zone = getInventoryZone(inv, 'main');
+      const coin = this._coinTokens().find((c: any) => c.id === sourceId);
+      if (!zone || !coin) return false;
+      const state = this._buildMainEngineState(zone);
+      const working = zone.placements[sourceId] ? removeItem(state, sourceId) : state;
+      if (!canPlace(working, coin.grid, x, y, false)) {
+        ui.notifications?.warn('No hay espacio para esta moneda aquí.');
+        playInventorySound('invalid');
+        return false;
+      }
+      const placed = placeItem(working, { id: coin.id, grid: coin.grid, stack: coin.stack, stackKey: `coin:${coin.key}` }, x, y, false);
+      if (!placed) return false;
+      zone.placements = { ...(zone.placements ?? {}), ...placed.placements };
+      zone.placements[sourceId] = { x, y, w: coin.grid.w, h: coin.grid.h, rotated: false, stackKey: `coin:${coin.key}`, stack: coin.stack };
+      if (!(await this._saveInventory(inv))) { this._endDrag(); return false; }
+      playInventorySound('place');
+      this._endDrag();
+      await this.render(true);
+      return true;
+    }
+
     const sourceItem = this.actor?.items?.get?.(sourceId);
     if (!sourceItem || !isInventoryItem(sourceItem)) return false;
     this.dragItemId = sourceId;
@@ -2213,16 +2365,40 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   async _moveItemToZone(itemId: string, zoneId: string) {
     if (!this.editable) return false;
     return withInventoryBatch(async () => {
+      if (this._isCoinId(itemId) && zoneId !== 'main') {
+        ui.notifications?.warn('Las monedas solo pueden ir en el inventario principal.');
+        playInventorySound('invalid');
+        return false;
+      }
       const def = this._zoneDefs().find((zone) => zone.id === zoneId);
       if (!def) return false;
       if (!def.available) {
         this._warnUnavailableContainer(def);
         return false;
       }
+
+      const inv = getActorInventory(this.actor);
+      if (this._isCoinId(itemId)) {
+        const coin = this._coinTokens().find((c: any) => c.id === itemId);
+        if (!coin) return false;
+        const zone = getInventoryZone(inv, 'main');
+        if (!zone) return false;
+        const original = zone.placements?.[itemId] ?? null;
+        delete zone.placements[itemId];
+        const state = this._buildMainEngineState(zone);
+        const spot = findFirstAvailable(state, coin.grid, false);
+        if (!spot) { if (original) zone.placements[itemId] = original; ui.notifications?.warn('No free space in this container'); playInventorySound('invalid'); return false; }
+        zone.placements[itemId] = { x: spot.x, y: spot.y, w: coin.grid.w, h: coin.grid.h, rotated: false, stackKey: `coin:${coin.key}`, stack: coin.stack };
+        if (!(await this._saveInventory(inv))) return false;
+        playInventorySound('place');
+        this._endDrag();
+        await this.render(true);
+        return true;
+      }
+
       const item = this.actor?.items?.get?.(itemId);
       if (!item || !isInventoryItem(item)) return false;
 
-      const inv = getActorInventory(this.actor);
       const originalLoc = findItemLocation(inv, String(itemId));
       const originalZone = originalLoc ? getInventoryZone(inv, String(originalLoc.zoneId ?? 'main')) : null;
       const originalPlacement = originalZone?.placements?.[String(itemId)] ?? null;

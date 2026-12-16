@@ -87,7 +87,7 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Filtro de tipos: hechizos, rasgos, clases, subclases, especies, antecedentes y demás objetos no físicos quedan fuera del inventario (0.7.7)
 - [x] Organizador de inventario por categoría/tamaño/rareza con empaquetado best-fit y rotación automática; clic ordena la zona activa y Shift+clic todas; si no caben todos los objetos, no modifica nada (0.10.13)
 - [x] Fondos por tema (`background/white-background.jpg` claro, `background/dark-background.webp` oscuro) y legibilidad mejorada en buscador/filtros/shortcuts (0.10.14, fix empaquetado 0.10.15, fix aplicación CSS 0.10.16, ajuste escala 0.10.17, ventana fija y overlay claro 0.10.18, legibilidad ARPG Propiedades 0.10.19)
-- [x] Papelera temporal 6x6 dockeada al inventario, con eliminación confirmada y advertencia al cerrar (0.10.20, fixes dock/retorno 0.10.21, retorno estable 0.10.22, fix sticky trash 0.10.23, trash vs equipped stale 0.10.24, drop trash robusto/weapon-set stale 0.10.25, ruta dedicada move-to-trash 0.10.26, papelera reconstruida 0.10.27, reescritura completa 0.10.28, reescritura v14-safe 0.10.29, rebind drop/payload 0.10.30, rebind por render 0.10.31, capture documento + fix warning dnd5e 0.10.32, trash como zona integrada 6x6 0.10.33, fix drop timing 0.10.34, rebuild como grid integrado 0.10.35, fallback id/uuid/json 0.10.36, fix sticky+repair 0.10.37, ventana real 6x6 con devolver/borrar/aviso de cierre 0.10.40)
+- [x] Papelera temporal 6x6 dockeada al inventario, con eliminación confirmada y advertencia al cerrar (0.10.20, fixes dock/retorno 0.10.21, retorno estable 0.10.22, fix sticky trash 0.10.23, trash vs equipped stale 0.10.24, drop trash robusto/weapon-set stale 0.10.25, ruta dedicada move-to-trash 0.10.26, papelera reconstruida 0.10.27, reescritura completa 0.10.28, reescritura v14-safe 0.10.29, rebind drop/payload 0.10.30, rebind por render 0.10.31, capture documento + fix warning dnd5e 0.10.32, trash como zona integrada 6x6 0.10.33, fix drop timing 0.10.34, rebuild como grid integrado 0.10.35, fallback id/uuid/json 0.10.36, fix sticky+repair 0.10.37, ventana real 6x6 con devolver/borrar/aviso de cierre 0.11.0)
 
 ## M8 — Multiplayer, permissions & sync (0.8.0) ✅
 - [x] Permisos GM/Jugador: el GM edita cualquier actor, el jugador solo los suyos; observadores en solo lectura (0.8.0)
@@ -131,3 +131,19 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [ ] Performance y accesibilidad final
 - [ ] Documentación de usuario
 - [ ] Empaquetado y release
+
+
+## M10 — Monedas (base) (completado)
+**Objetivo:** representar monedas del actor como objetos físicos en el inventario, con configuración visual/tamaño por rangos.
+
+### Entregables
+- [x] Menú de settings (mundo) para configurar monedas (PP/GP/EP/SP/CP): imagen, habilitado y 3 rangos por cantidad (Poco/Medio/Alto) con umbral y tamaño WxH.
+- [x] Monedas visibles en el inventario principal como stacks virtuales basados en `actor.system.currency` (fuente de verdad dnd5e), con icono y cantidad.
+- [x] Tamaño del stack de moneda según rango actual de cantidad.
+- [x] Resumen de monedas (icono + cantidad) en la barra de info del inventario.
+- [x] Validación de espacio: si no cabe el stack de monedas (al aumentar cantidad/rango), se bloquea el aumento de moneda.
+
+### Criterios de aceptación
+- [x] Con umbral configurado (ej. 50 o menos) la moneda usa el tamaño configurado (ej. 2x2) y la imagen configurada.
+- [x] Si no hay espacio en la grilla, no se puede recibir más monedas de ese tipo (bloqueo en actualización de currency).
+- [ ] Validación UX fina pendiente en Foundry real (configurar por moneda en mesa real, casos de bordes de rango/cambio de config).

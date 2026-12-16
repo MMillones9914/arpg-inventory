@@ -806,12 +806,6 @@
   outline-offset: 2px;
 }
 
-.arpginv-zone-info {
-  font-size: 11px;
-  opacity: 0.85;
-  margin-bottom: var(--arpginv-space);
-}
-
 .arpg-inventory.arpginv-overweight .arpginv-weight__label::after {
   content: "  Overweight";
   color: #ffcdD2;
@@ -1177,4 +1171,124 @@
 .arpg-trash__grid.drop-valid {
   border-color: #4caf50;
   box-shadow: 0 0 10px rgba(76, 175, 80, 0.7);
+}
+
+/* Coins */
+.arpginv-zone-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arpginv-zone-info__left {
+  min-width: 0;
+}
+
+.arpginv-coins {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.arpginv-coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px;
+  border: 1px solid var(--arpginv-control-border, rgba(255, 255, 255, 0.15));
+  background: var(--arpginv-control-bg, rgba(0, 0, 0, 0.2));
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.arpginv-coin img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border: none;
+}
+
+.arpginv-coin__value {
+  min-width: 10px;
+  text-align: right;
+}
+
+.arpginv-item--coin img {
+  object-fit: contain;
+  padding: 2px;
+}
+
+/* Coin config */
+.arpg-coin-config__hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.arpg-coin-config__table-wrap {
+  overflow: auto;
+}
+
+.arpg-coin-config__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.arpg-coin-config__table th, .arpg-coin-config__table td {
+  padding: 4px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  vertical-align: middle;
+}
+
+.arpg-coin-config__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arpg-coin-config__icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.arpg-coin-config__label {
+  font-weight: 600;
+}
+
+.arpg-coin-config__key {
+  opacity: 0.7;
+  font-size: 10px;
+}
+
+.arpg-coin-config__imgrow {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.arpg-coin-config__imgrow input {
+  width: 180px;
+}
+
+.arpg-coin-config__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.arpg-coin-config__num {
+  width: 56px;
+}
+
+.arpg-coin-config__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
 }

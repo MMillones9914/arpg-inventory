@@ -17,6 +17,10 @@ export const TRASH_ZONE_ID = 'trash';
 export const TRASH_ZONE_COLS = 6;
 export const TRASH_ZONE_ROWS = 6;
 
+// Virtual coin items live in the main grid only. Their IDs are `arpg-coin:<key>`.
+export type CoinKey = 'pp' | 'gp' | 'ep' | 'sp' | 'cp';
+export const COIN_KEYS: CoinKey[] = ['pp', 'gp', 'ep', 'sp', 'cp'];
+
 const DEFAULT_CAPACITY = {
   mode: 'manual',
   cols: 10,
@@ -386,6 +390,7 @@ export function normalizeActorInventory(raw: any, actorItemIds: any = [], settin
     if (!(id in inv.placements)) inv.placements[id] = null;
   }
   for (const id of Object.keys(inv.placements)) {
+    if (String(id).startsWith('arpg-coin:')) continue;
     if (!idSet.has(id)) delete inv.placements[id];
   }
 

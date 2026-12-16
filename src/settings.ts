@@ -1,5 +1,7 @@
 import { MODULE_ID } from './constants';
 import { refreshInventoryForActor } from './input/keybindings';
+import { CoinConfigApp } from './apps/coin-config-app';
+import { DEFAULT_COIN_CONFIG, normalizeCoinConfig } from './data/coins';
 
 export function registerSettings() {
   game.settings.register(MODULE_ID, 'defaultCapacityMode', {
@@ -49,6 +51,25 @@ export function registerSettings() {
     config: true,
     type: Number,
     default: 5
+  });
+
+  game.settings.register(MODULE_ID, 'coinConfig', {
+    name: 'ARPGINV.Settings.CoinConfig.Name',
+    hint: 'ARPGINV.Settings.CoinConfig.Hint',
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: DEFAULT_COIN_CONFIG,
+    onChange: () => refreshInventoryForActor()
+  });
+
+  game.settings.registerMenu(MODULE_ID, 'coinConfigMenu', {
+    name: 'ARPGINV.Settings.CoinConfigMenu.Name',
+    label: 'ARPGINV.Settings.CoinConfigMenu.Label',
+    hint: 'ARPGINV.Settings.CoinConfigMenu.Hint',
+    icon: 'fas fa-coins',
+    type: CoinConfigApp,
+    restricted: true
   });
 
   // M7 — UX, accessibility & theming.

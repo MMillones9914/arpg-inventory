@@ -11,6 +11,15 @@
         "Name": "Maximum container zones",
         "Hint": "How many carried containers get their own inventory zone. Minimum 1."
       },
+      "CoinConfig": {
+        "Name": "Coin config",
+        "Hint": "Internal coin configuration data."
+      },
+      "CoinConfigMenu": {
+        "Name": "Coins",
+        "Label": "Configure coins",
+        "Hint": "Configure coin icons and inventory size by amount ranges (low/medium/high)."
+      },
       "DefaultCols": {
         "Name": "Fallback columns",
         "Hint": "Legacy zones without a declared weight only. The main grid is always 10 columns."

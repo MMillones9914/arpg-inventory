@@ -43,9 +43,10 @@ function settingsDefaults() {
 }
 
 function normalizeZonePlacements(actor: any, zone: any, settings: any) {
-  for (const id of Object.keys(zone.placements)) {
+  for (const id of Object.keys(zone.placements ?? {})) {
     const p = zone.placements[id];
     if (!p) continue;
+    if (String(id).startsWith('arpg-coin:')) continue; // virtual coin token; handled by app
     const item = actor.items?.get?.(id);
     const normalized = normalizePlacement(
       p,
@@ -195,6 +196,11 @@ function reflowZonePlacements(actor: any, zone: any) {
   const placements: Record<string, any> = {};
   for (const [id, raw] of Object.entries(zone.placements ?? {})) {
     if (!raw) continue;
+    if (String(id).startsWith('arpg-coin:')) {
+      // Coin virtual tokens are placed by the app (depends on currency/config).
+      placements[id] = raw as any;
+      continue;
+    }
     const placement = raw as any;
     const item = actor?.items?.get?.(id);
     const grid = item ? getItemGrid(item) : { w: placement.w, h: placement.h, rotatable: false };

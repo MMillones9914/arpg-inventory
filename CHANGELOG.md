@@ -23,6 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.11.0] - 2026-12-16
+
+### Added
+- New **Coins** settings menu (world): configure each currency (PP/GP/EP/SP/CP) with enabled flag, icon image, and 3 amount ranges (Poco/Medio/Alto) with `max` threshold and inventory size (`WxH` cells).
+- Main inventory now shows currency as physical coin stacks: each enabled coin with amount > 0 appears as a grid item using the configured image and the size for its current amount range.
+- Coin summary is shown in the inventory info bar (icon + amount) at the opposite side of the cells/capacity label.
+
+### Changed
+- Coin stacks are virtual inventory items backed by `actor.system.currency` (dnd5e source of truth). They can be moved inside the main grid; they are not stored as normal Item documents.
+- When currency increases, the module validates that the resulting coin stacks fit in the main grid (including range/size changes); if there is no space, the currency increase is blocked with a warning.
+
 ## [0.10.40] - 2026-12-16
 
 ### Fixed

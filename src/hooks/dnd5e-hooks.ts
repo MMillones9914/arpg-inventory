@@ -2,9 +2,12 @@ import { MODULE_ID } from '../constants';
 import { warn } from '../utils/logger';
 import { canEditInventory } from '../data/permissions';
 import { syncAttackMode } from '../data/dnd5e';
-import { splitOverflowStacks, syncActorItems } from '../data/inventory-service';
+import { getActorInventory, splitOverflowStacks, syncActorItems } from '../data/inventory-service';
 import { notifyRemoteInventoryUpdate, refreshInventoryForActor } from '../input/keybindings';
 import { isInventoryBatchActive } from '../utils/inventory-batch';
+import { COIN_KEYS, coinGridForAmount, coinVirtualId, normalizeCoinConfig, readActorCurrency, type CoinKey } from '../data/coins';
+import { canPlace, createGridState, findFirstAvailable, placeItem } from '../engine/grid-engine';
+
 
 const syncing = new WeakSet();
 const INVENTORY_FLAG = `flags.${MODULE_ID}.inventory`;
@@ -27,15 +30,82 @@ function touchesInventoryFlag(changes: any): boolean {
   return keys.some((key) => key === INVENTORY_FLAG || key.startsWith(`${INVENTORY_FLAG}.`));
 }
 
+function currencyFits(actor: any, proposedCurrency: Record<string, number>): { ok: boolean; missing: CoinKey[] } {
+  try {
+    const cfg = normalizeCoinConfig((game as any).settings?.get?.('arpg-inventory', 'coinConfig'));
+    const inv = getActorInventory(actor);
+    if (!inv) return { ok: true, missing: [] };
+    const cols = inv.capacity.cols;
+    const rows = inv.capacity.rows;
+    const enabled = Math.max(0, Math.min(cols * rows, Number(inv?.capacity?.spaces ?? cols * rows)));
+    let state = createGridState(cols, rows, enabled);
+
+    for (const [id, placement] of Object.entries<any>(inv.placements ?? {})) {
+      if (!placement || String(id).startsWith('arpg-coin:')) continue;
+      const item = actor?.items?.get?.(id);
+      if (!item) continue;
+      const grid = getItemGrid(item);
+      const rotated = placement.rotated === true;
+      const w = rotated ? grid.h : grid.w;
+      const h = rotated ? grid.w : grid.h;
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
+        const x = (placement.x ?? 0) + dx; const y = (placement.y ?? 0) + dy;
+        if (x >= 0 && y >= 0 && x < cols && y < rows) (state as any).cells[`${x},${y}`] = id;
+      }
+      (state as any).placements[id] = { x: placement.x, y: placement.y, w, h, rotated };
+    }
+
+    const missing: CoinKey[] = [];
+    for (const key of COIN_KEYS) {
+      const c = cfg[key];
+      const amount = Math.max(0, Math.floor(Number(proposedCurrency[key] ?? 0) || 0));
+      if (!c?.enabled || amount <= 0) continue;
+      const g = coinGridForAmount(c, amount);
+      const grid = { w: g.w, h: g.h, rotatable: false };
+      const id = coinVirtualId(key);
+      const existing = inv.placements?.[id];
+      let placed = false;
+      if (existing && canPlace(state, grid, existing.x, existing.y, false)) {
+        const next = placeItem(state, { id, grid, stack: { current: amount, max: amount }, stackKey: `coin:${key}` }, existing.x, existing.y, false);
+        if (next) { state = next; placed = true; }
+      }
+      if (!placed) {
+        const spot = findFirstAvailable(state, grid, false);
+        if (spot) {
+          const next = placeItem(state, { id, grid, stack: { current: amount, max: amount }, stackKey: `coin:${key}` }, spot.x, spot.y, false);
+          if (next) { state = next; placed = true; }
+        }
+      }
+      if (!placed) missing.push(key);
+    }
+    return { ok: missing.length === 0, missing };
+  } catch (_e) {
+    return { ok: true, missing: [] };
+  }
+}
+
 export function registerDnd5eHooks() {
-  Hooks.on('createActor', async (actor, options, userId) => {
-    if (!actor?.isOwner && !game.user?.isGM) return;
-    try {
-      await syncAndRefresh(actor, userId);
-    } catch (e) {
-      warn('createActor sync failed', e);
+  Hooks.on('preUpdateActor', (actor: any, changes: any) => {
+    const currencyChanges = changes?.system?.currency;
+    if (!currencyChanges || typeof currencyChanges !== 'object') return;
+    const current = readActorCurrency(actor);
+    const proposed: any = { ...current };
+    let increased = false;
+    for (const key of COIN_KEYS) {
+      if (currencyChanges[key] === undefined) continue;
+      const next = Math.max(0, Math.floor(Number(currencyChanges[key]) || 0));
+      if (next > (current[key] ?? 0)) increased = true;
+      proposed[key] = next;
+    }
+    if (!increased) return;
+    const fit = currencyFits(actor, proposed);
+    if (!fit.ok) {
+      ui.notifications?.warn?.(`No hay espacio en el inventario para estas monedas (${fit.missing.join(', ').toUpperCase()}).`);
+      return false;
     }
   });
+
+
 
   Hooks.on('createItem', async (item, options, userId) => {
     const actor = item?.parent;
@@ -68,6 +138,9 @@ export function registerDnd5eHooks() {
   });
 
   Hooks.on('updateActor', async (actor, changes, options, userId) => {
+    if (changes?.system?.currency) {
+      refreshInventoryForActor(actor);
+    }
     if (!actor?.isOwner && !game.user?.isGM) return;
     const keys = Object.keys(changes ?? {});
     const touchesStrength = keys.some((key) => /^system\.(abilities\.str|attributes\.encumbrance)/.test(key))

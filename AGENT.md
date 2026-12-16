@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.10.40 (fix crítico capacidad por Fuerza: el modo del setting mundial es autoritativo para actores existentes, detección de STR/encumbrance más robusta y el grid se deriva de la carga real del actor; eliminada la UI experimental de papelera por ahora; base previa: fondos por tema, ventana no redimensionable, buscador/filtros/shortcuts, organizador best-fit, rotación/auto-hueco, warning dnd5e bonuses legacy)._
+_Última actualización: 0.11.0 (fix crítico capacidad por Fuerza: el modo del setting mundial es autoritativo para actores existentes, detección de STR/encumbrance más robusta y el grid se deriva de la carga real del actor; eliminada la UI experimental de papelera por ahora; base previa: fondos por tema, ventana no redimensionable, buscador/filtros/shortcuts, organizador best-fit, rotación/auto-hueco, warning dnd5e bonuses legacy)._
