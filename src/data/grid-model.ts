@@ -99,7 +99,13 @@ function gridForSpaces(spaces: number, fixedCols = 0) {
 
 export function normalizeCapacity(raw: any = {}, settings: any = {}, fixedCols = 0) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  const mode = source.mode ?? settings.defaultCapacityMode ?? DEFAULT_CAPACITY.mode;
+  // The world setting is authoritative when present (there is no per-actor mode
+  // toggle). This lets GMs switch manual/strength and have existing actors
+  // follow the new policy instead of being stuck on the old saved mode.
+  const configuredMode = settings.defaultCapacityMode;
+  const mode = (configuredMode === 'strength' || configuredMode === 'manual')
+    ? configuredMode
+    : (source.mode ?? DEFAULT_CAPACITY.mode);
   const maxWeight = Math.max(0, finiteNumber(source.maxWeight ?? settings.defaultMaxWeight, DEFAULT_CAPACITY.maxWeight));
   const spaces = spacesFromWeight(maxWeight);
   // One cell per 4 lb: the declared carry weight always defines the grid.
@@ -122,7 +128,7 @@ export function normalizeCapacity(raw: any = {}, settings: any = {}, fixedCols =
 /** Rebuild a capacity after the actor's carry weight changed. */
 export function capacityFromWeight(maxWeight: number, fallback: any = {}) {
   return normalizeCapacity({
-    mode: fallback.mode ?? 'manual',
+    mode: fallback.mode ?? 'strength',
     maxWeight,
     cols: fallback.cols,
     rows: fallback.rows

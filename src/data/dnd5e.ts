@@ -4,10 +4,26 @@ export { canEditInventory, canViewInventory } from './permissions';
 
 /** Maximum carried weight for a dnd5e actor in pounds. */
 export function strengthCapacity(actor: any): number | null {
-  const encumbrance = Number(actor?.system?.attributes?.encumbrance?.max);
-  if (Number.isFinite(encumbrance) && encumbrance > 0) return encumbrance;
-  const str = Number(actor?.system?.abilities?.str?.value ?? actor?.system?.abilities?.str);
-  if (Number.isFinite(str) && str > 0) return str * 15;
+  // dnd5e computes encumbrance max from STR; prefer it when present.
+  const enc = actor?.system?.attributes?.encumbrance;
+  const encMax = Number(enc?.max);
+  if (Number.isFinite(encMax) && encMax > 0) return encMax;
+
+  // Some sheets expose it under movement/encumbrance or differently shaped data.
+  const encMaxAlt = Number(enc?.value?.max ?? enc?.max?.value);
+  if (Number.isFinite(encMaxAlt) && encMaxAlt > 0) return encMaxAlt;
+
+  // Fallback: STR score * 15 (dnd5e default carrying capacity rule).
+  const str = actor?.system?.abilities?.str;
+  const strValue = Number(
+    (typeof str === 'object' && str !== null ? str?.value ?? str?.total ?? str?.score : str)
+  );
+  if (Number.isFinite(strValue) && strValue > 0) return strValue * 15;
+
+  // Last resort: try common legacy/variant paths.
+  const legacy = Number(actor?.system?.abilities?.str?.mod ?? NaN);
+  // mod alone is not enough to derive capacity; ignore.
+
   return null;
 }
 

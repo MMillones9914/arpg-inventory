@@ -283,13 +283,25 @@ export function getActorInventory(actor: any) {
   const settings = settingsDefaults();
   const itemIds = inventoryItemIds([...(actor?.items ?? [])]);
   const inv = normalizeActorInventory(raw, itemIds, settings);
-  inv.capacity = normalizeCapacity(inv.capacity, settings, MAIN_GRID_COLS);
+
+  // World setting is authoritative when readable (no per-actor mode toggle).
+  const configuredMode = settings.defaultCapacityMode;
+  const mode = (configuredMode === 'strength' || configuredMode === 'manual')
+    ? configuredMode
+    : ((inv.capacity?.mode === 'strength' || inv.capacity?.mode === 'manual') ? inv.capacity.mode : 'manual');
+
+  inv.capacity = normalizeCapacity({ ...(inv.capacity ?? {}), mode }, settings, MAIN_GRID_COLS);
 
   // Strength-based capacity: dnd5e encumbrance max, then STR x 15 lb.
   // Re-derive the grid so 4 lb always equals one available space.
-  if (inv.capacity.mode === 'strength') {
+  if (mode === 'strength') {
     const max = strengthCapacity(actor);
-    if (max !== null) inv.capacity = capacityFromWeight(max, inv.capacity);
+    if (max !== null) {
+      inv.capacity = capacityFromWeight(max, { ...inv.capacity, mode: 'strength' });
+    } else {
+      // No STR data available: keep mode but avoid a misleading stale manual grid.
+      inv.capacity = { ...inv.capacity, mode: 'strength' };
+    }
   }
 
   syncDynamicContainers(actor, inv, settings);

@@ -1121,18 +1121,6 @@
   padding: 4px 8px;
 }
 
-.arpginv-trash-btn {
-  margin-left: auto;
-  width: 30px;
-  height: 28px;
-  padding: 0;
-  cursor: pointer;
-  color: var(--arpginv-control-text);
-  background: var(--arpginv-control-bg);
-  border: 1px solid var(--arpginv-control-border);
-  border-radius: 3px;
-}
-
 .arpginv-trash-btn:hover {
   color: #ff8a80;
   border-color: #ff8a80;
@@ -1150,47 +1138,15 @@
   overflow: hidden;
 }
 
-.arpg-trash__root {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-sizing: border-box;
-  padding: 8px;
-  min-height: 100%;
-  background: linear-gradient(var(--arpginv-surface-overlay, rgba(255, 255, 255, 0)), var(--arpginv-surface-overlay, rgba(255, 255, 255, 0))), var(--arpginv-bg-image, none), var(--arpginv-surface);
-  background-size: 100% 100%, auto 100%, auto;
-  background-position: center, center top, center;
-  background-repeat: no-repeat, no-repeat, no-repeat;
-  color: var(--arpginv-text);
-}
-
 .arpg-trash__header {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.arpg-trash__hint {
-  flex: 1 1 auto;
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--arpginv-info-muted);
-}
-
 .arpg-trash__actions {
   display: flex;
   gap: 6px;
-}
-
-.arpg-trash__btn {
-  width: 30px;
-  height: 28px;
-  padding: 0;
-  cursor: pointer;
-  color: var(--arpginv-control-text);
-  background: var(--arpginv-control-bg);
-  border: 1px solid var(--arpginv-control-border);
-  border-radius: 3px;
 }
 
 .arpg-trash__btn:hover:not(:disabled) {
@@ -1207,10 +1163,6 @@
   background: #c62828;
   border-color: #ff8a80;
   color: #fff;
-}
-
-.arpg-trash__grid {
-  margin: 0 auto;
 }
 
 .arpg-trash__grid.drop-valid {

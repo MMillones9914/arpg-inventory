@@ -23,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.10.39] - 2026-12-16
+
+### Fixed
+- Strength-based capacity now follows the world setting reliably across worlds/actors: the configured `defaultCapacityMode` is treated as authoritative (instead of a stale per-actor saved mode), so switching to Strength applies to existing actor inventories.
+- Strength capacity detection is more robust across dnd5e actor data shapes (`encumbrance.max` variants and STR `value/total/score`), preventing the grid from falling back to the default manual 100 lb / 10x3 layout.
+- When Strength mode is active, the grid is always derived from the actor's carry capacity (STR/encumbrance) so different STR values produce different grid sizes.
+
+### Removed
+- Removed the experimental trash window/zone UI for now (per user request) while the core inventory placement/capacity behavior is stabilized.
+
 ## [0.10.37] - 2026-12-09
 
 ### Fixed
