@@ -5,9 +5,14 @@ import { MAX_GRID_COLS, spacesFromWeight, squareGrid } from './container-capacit
 
 export const INVENTORY_SCHEMA_VERSION = 6;
 
-/** Two weapon loadouts per actor, shown above the weapon description. */
-export const WEAPON_SET_IDS = ['I', 'II'] as const;
+/** I/II hold real weapons; III is reserved for the unarmed strike. */
+export const WEAPON_SET_IDS = ['I', 'II', 'III'] as const;
 export type WeaponSetId = (typeof WEAPON_SET_IDS)[number];
+export const UNARMED_SET_ID: WeaponSetId = 'III';
+
+/** Virtual token shown in set III; no Item document is created for it. */
+export const UNARMED_ITEM_ID = 'arpg-unarmed';
+export const UNARMED_ICON = 'icons/skills/melee/unarmed-punch-fist.webp';
 
 /** Every grid keeps the same width; only the number of rows changes. */
 export const MAIN_GRID_COLS = MAX_GRID_COLS;
@@ -267,6 +272,8 @@ export function normalizeWeaponSets(raw: any = {}) {
   const active = WEAPON_SET_IDS.includes(source.active) ? source.active : 'I';
   const sets = {} as Record<WeaponSetId, { mainhand: string | null; offhand: string | null }>;
   for (const setId of WEAPON_SET_IDS) sets[setId] = normalizeWeaponSet(saved[setId]);
+  // The unarmed loadout always holds the same virtual strike, never a real item.
+  sets[UNARMED_SET_ID] = { mainhand: UNARMED_ITEM_ID, offhand: null };
   return { active: active as WeaponSetId, sets };
 }
 
@@ -345,17 +352,21 @@ export function migrateInventory(raw: any, settings: any = {}) {
   if (!hadWeaponSets) {
     data.weaponSets.sets.I = captureWeaponSet(data.equipment);
   } else {
-    // v4 -> v5: dropping set III. Any weapons stored only in III return to
-    // the main inventory as unplaced items so auto-place can find them a cell.
+    // Set III used to hold normal weapons. It is now unarmed-only: any old
+    // weapon stored there returns to the main grid as an unplaced item.
     const setIII = legacySets.III && typeof legacySets.III === 'object' ? legacySets.III : {};
+    const realSets = WEAPON_SET_IDS.filter((setId) => setId !== UNARMED_SET_ID);
     for (const slot of ['mainhand', 'offhand'] as const) {
       const id = typeof (setIII as any)[slot] === 'string' ? String((setIII as any)[slot]) : null;
-      if (!id) continue;
-      const inIorII = WEAPON_SET_IDS.some((setId) => {
+      if (!id || id === UNARMED_ITEM_ID) continue;
+      const inRealSet = realSets.some((setId) => {
         const set = data.weaponSets.sets[setId];
         return String(set.mainhand) === id || String(set.offhand) === id;
       });
-      if (!inIorII && !(id in data.placements)) data.placements[id] = null;
+      if (!inRealSet && !(id in data.placements)) data.placements[id] = null;
+    }
+    if (setIII.mainhand && setIII.mainhand !== UNARMED_ITEM_ID) {
+      data.weaponSets.active = 'I';
     }
   }
   const savedContainers = Array.isArray(data.containers) ? data.containers : DEFAULT_CONTAINERS;
@@ -407,9 +418,15 @@ export function normalizeActorInventory(raw: any, actorItemIds: any = [], settin
       inv.equipment[slot.id] = null;
     }
   }
-  // Loadouts must not keep references to deleted items.
+  // Loadouts must not keep references to deleted items. The unarmed set is a
+  // virtual token: it survives normalization and can never hold a real item.
   for (const setId of WEAPON_SET_IDS) {
     const set = inv.weaponSets.sets[setId];
+    if (setId === UNARMED_SET_ID) {
+      set.mainhand = UNARMED_ITEM_ID;
+      set.offhand = null;
+      continue;
+    }
     if (set.mainhand && !idSet.has(set.mainhand)) set.mainhand = null;
     if (set.offhand && !idSet.has(set.offhand)) set.offhand = null;
     if (set.offhand && set.offhand === set.mainhand) set.offhand = null;

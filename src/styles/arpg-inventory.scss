@@ -396,6 +396,18 @@
   line-height: 1;
   letter-spacing: 0.4px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.arpginv-weapon-set__icon {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  object-fit: contain;
+  border: none;
 }
 
 .arpginv-weapon-set:hover {

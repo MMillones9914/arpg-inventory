@@ -3,9 +3,16 @@
 // with them is needed, we simply treat Foundry as the source of truth.
 
 import { MODULE_ID } from '../constants';
-import { WEAPON_SET_IDS, normalizeWeaponSets, type WeaponSetId } from './grid-model';
+import {
+  UNARMED_ITEM_ID,
+  UNARMED_SET_ID,
+  WEAPON_SET_IDS,
+  normalizeWeaponSets,
+  type WeaponSetId
+} from './grid-model';
 import { dnd5eItemType, isTwoHandedWeapon } from './dnd5e';
 import { isInventoryItem } from './inventory-items';
+import { isUnarmedStrikeItem } from './unarmed';
 
 export interface EquippedHands {
   mainhand: string | null;
@@ -26,7 +33,10 @@ export function equippedWeaponHands(actor: any, preferred: EquippedHands = { mai
   const equipped = [...(actor?.items ?? [])].filter(
     (item: any) => isInventoryItem(item) && item?.system?.equipped === true
   );
-  const weapons = equipped.filter((item: any) => dnd5eItemType(item).toLowerCase() === 'weapon');
+  // Unarmed strike belongs to set III only; it is never a real set I/II hand.
+  const weapons = equipped.filter(
+    (item: any) => dnd5eItemType(item).toLowerCase() === 'weapon' && !isUnarmedStrikeItem(item)
+  );
 
   const twoHanded = weapons.find((item: any) => needsBothHands(item));
   if (twoHanded) return { mainhand: String(twoHanded.id), offhand: null };
@@ -77,9 +87,11 @@ export function syncWeaponSetsFromEquipment(actor: any, inv: any): boolean {
   if (!hands.mainhand && !hands.offhand) return false;
 
   const equippedIds = new Set<string>([hands.mainhand, hands.offhand].filter(Boolean) as string[]);
-  let target: WeaponSetId = active;
+  // Set III is virtual/unarmed-only, so real weapons can only land in I or II.
+  const realSetIds = WEAPON_SET_IDS.filter((setId) => setId !== UNARMED_SET_ID);
+  let target: WeaponSetId = realSetIds.includes(active) ? active : realSetIds[0];
   let bestScore = -1;
-  for (const setId of [active, ...WEAPON_SET_IDS.filter((id) => id !== active)]) {
+  for (const setId of [target, ...realSetIds.filter((id) => id !== target)]) {
     const set = inv.weaponSets.sets[setId];
     const score = [...equippedIds].filter((id) => set.mainhand === id || set.offhand === id).length;
     if (score > bestScore) {

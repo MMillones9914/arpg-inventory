@@ -161,3 +161,16 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Cambiar de set en un módulo externo actualiza la barra de armas y el set activo del inventario sin recargar.
 - [x] Los sets guardados se conservan al desequipar todas las armas.
 - [x] Tests unitarios del helper y de la integración con `getActorInventory`.
+
+## M10 — Set desarmado (0.11.4) ✅
+**Objetivo:** recuperar un tercer set de armas, pero reservado únicamente para el ataque desarmado.
+
+### Entregables
+- [x] Set III con icono de puño; al activarlo se muestra un ataque desarmado virtual en la mano principal (sin crear objeto real).
+- [x] El set III no puede contener armas reales; equipar un arma externamente vuelve a los sets I/II.
+- [x] Migración de armas antiguas guardadas en el set III retirado vuelta al inventario principal.
+
+### Criterios de aceptación
+- [x] Al pulsar III, las armas equipadas se desequipan y aparece el puño en la mano principal.
+- [x] El panel de información del arma muestra el ataque desarmado (daño base y alcance).
+- [x] Tests de normalización, migración y sincronización con el set III.

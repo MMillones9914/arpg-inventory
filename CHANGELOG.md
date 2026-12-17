@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.11.4] - 2026-12-17
+
+### Added
+- Third weapon set **III** is back, reserved exclusively for the **unarmed strike**: it shows a fist icon on the set button and a virtual unarmed strike in the main-hand slot when active.
+- Set III never stores a real Item document or a normal weapon; if a real weapon is equipped, the module switches back to sets I/II automatically.
+- Old loadouts stored in a legacy set III are migrated back to the main grid; no weapon is lost.
+
 ## [0.11.3] - 2026-12-17
 
 ### Added

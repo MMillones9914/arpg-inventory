@@ -64,7 +64,8 @@ src/
 │   ├── permissions.ts             # GM/dueño/observador (puro, testeable)
 │   ├── inventory-sync.ts          # revisiones y resolución de conflictos (puro)
 │   ├── placeholders.ts            # icons core para slots/armas/zonas vacías
-│   └── ux.ts                      # filtros, opciones, peso y tooltips (puro)
+│   ├── ux.ts                      # filtros, opciones, peso y tooltips (puro)
+│   └── unarmed.ts                 # ataque desarmado virtual del set III (puro)
 ├── engine/
 │   ├── grid-engine.ts             # ocupación, colisión, rotación, stacking e intercambio de bolsas
 │   ├── inventory-sorter.ts        # organizador best-fit por categoría/tamaño (puro, testeable)
@@ -209,4 +210,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.11.3 (sincronización automática de sets de armas: `system.equipped` de dnd5e es la fuente de verdad; los sets I/II se actualizan/activan solos cuando otro módulo cambia las armas equipadas, sin acoplamiento directo; base previa: monedas ajustadas y capacidad exacta)._
+_Última actualización: 0.11.4 (tercer set de armas III reservado al ataque desarmado: icono de puño, objeto virtual sin Item real, nunca guarda armas normales; sincronización automática previa de I/II desde `system.equipped`, monedas ajustadas y capacidad exacta)._
