@@ -57,6 +57,7 @@ src/
 │   ├── dnd5e.ts                   # reglas 5e puras: capacidad, tipos, attunement, usos, permisos
 │   ├── grid-model.ts              # schema v2, zones, slots, normalización pura
 │   ├── inventory-service.ts       # acceso a flags + grid/stack de items
+│   ├── weapon-sets.ts             # espejo de los sets I/II desde system.equipped (puro)
 │   ├── container-capacity.ts      # 4 lb por celda, conteo y rejilla cuadrada
 │   ├── containers.ts              # detección de contenedores y límite del GM
 │   ├── inventory-items.ts         # tipos dnd5e permitidos en el inventario
@@ -208,4 +209,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.11.2 (M10 monedas ajustado: config de monedas hacia abajo con check expandible y texto legible en dark; icono principal para contador a la derecha de Cells/Weight; 3 iconos por moneda (poco/medio/alto) y tamaño WxH por rango; max stack configurable; monedas se split en stacks físicos en grid y muestran cantidad como badge xN encima, igual que stackables; bloqueo si no hay espacio al recibir más)._
+_Última actualización: 0.11.3 (sincronización automática de sets de armas: `system.equipped` de dnd5e es la fuente de verdad; los sets I/II se actualizan/activan solos cuando otro módulo cambia las armas equipadas, sin acoplamiento directo; base previa: monedas ajustadas y capacidad exacta)._

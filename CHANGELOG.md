@@ -23,6 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.11.3] - 2026-12-17
+
+### Added
+- Weapon sets now follow dnd5e's real equipped state automatically: when any module changes `system.equipped`, the I/II loadout that matches the equipped weapons becomes active, or the active loadout is updated in place. No direct integration with other modules is required.
+- Equipped weapons are removed from the other loadout so an item cannot be reserved in two sets at once; two-handed weapons and shields are handled.
+
+### Fixed
+- External equipment changes made by another user/module are persisted to the actor inventory flag by any client that can edit the actor.
+- Own item updates are tagged as internal so they are not reprocessed as external equipment changes.
+- Missing `getItemGrid` import in the currency-space validation hook (the check silently fell back to "no validation" before).
+
 ## [0.11.2] - 2026-12-17
 
 ### Fixed

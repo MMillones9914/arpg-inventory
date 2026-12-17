@@ -2,7 +2,7 @@ import { MODULE_ID } from '../constants';
 import { warn } from '../utils/logger';
 import { canEditInventory } from '../data/permissions';
 import { syncAttackMode } from '../data/dnd5e';
-import { getActorInventory, splitOverflowStacks, syncActorItems } from '../data/inventory-service';
+import { getActorInventory, getItemGrid, splitOverflowStacks, syncActorItems } from '../data/inventory-service';
 import { notifyRemoteInventoryUpdate, refreshInventoryForActor } from '../input/keybindings';
 import { isInventoryBatchActive } from '../utils/inventory-batch';
 import { COIN_KEYS, coinGridForAmount, coinVirtualId, normalizeCoinConfig, readActorCurrency, splitCoinStacks, type CoinKey } from '../data/coins';
@@ -17,11 +17,13 @@ function ownsChange(actor: any, userId: string) {
 }
 
 /** Local writers normalize the flag; every client refreshes its open panel. */
-async function syncAndRefresh(actor: any, userId: string) {
+async function syncAndRefresh(actor: any, userId: string, forceWrite = false) {
   // The caller is writing several documents at once and will save the complete
   // inventory itself; syncing here would auto-place items in the wrong cell.
   if (isInventoryBatchActive()) return;
-  if (ownsChange(actor, userId)) await syncActorItems(actor);
+  // Equipment changes from other modules must be persisted by whichever client
+  // can edit the actor, not only by the user that triggered the change.
+  if (forceWrite || ownsChange(actor, userId)) await syncActorItems(actor);
   refreshInventoryForActor(actor);
 }
 
@@ -118,7 +120,7 @@ export function registerDnd5eHooks() {
     if (syncing.has(actor)) return;
     syncing.add(actor);
     try {
-      await syncAndRefresh(actor, userId);
+      await syncAndRefresh(actor, userId, item?.system?.equipped === true);
     } catch (e) {
       warn('createItem sync failed', e);
     } finally {
@@ -133,7 +135,7 @@ export function registerDnd5eHooks() {
     if (syncing.has(actor)) return;
     syncing.add(actor);
     try {
-      await syncAndRefresh(actor, userId);
+      await syncAndRefresh(actor, userId, item?.system?.equipped === true);
     } catch (e) {
       warn('deleteItem sync failed', e);
     } finally {
@@ -178,6 +180,10 @@ export function registerDnd5eHooks() {
       .some((key) => fields.some((field) => key === `system.${field}` || key.startsWith(`system.${field}.`)))
       || fields.some((field) => field in (changes?.system ?? {}));
     const touchesHands = keys.some((key) => key === `flags.${MODULE_ID}.twoHanded`);
+    const touchesEquipped = keys.some((key) => key === 'system.equipped')
+      || 'equipped' in (changes?.system ?? {});
+    // Our own document writes carry this option; they already saved the flag.
+    const externalEquip = touchesEquipped && options?.arpgInventoryInternal !== true;
     const touchesGrid = keys.some((key) => [
       `flags.${MODULE_ID}.grid`,
       `flags.${MODULE_ID}.stackable`,
@@ -196,7 +202,7 @@ export function registerDnd5eHooks() {
     if (syncing.has(actor)) return;
     syncing.add(actor);
     try {
-      await syncAndRefresh(actor, userId);
+      await syncAndRefresh(actor, userId, externalEquip);
     } catch (e) {
       warn('updateItem sync failed', e);
     } finally {

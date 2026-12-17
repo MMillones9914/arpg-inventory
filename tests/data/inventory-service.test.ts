@@ -377,4 +377,32 @@ describe('stack limits', () => {
     expect(split.system.quantity).toBe(1);
     expect(split.getFlag('arpg-inventory', 'stack')).toEqual({ current: 1, max: 5 });
   });
+
+  it('detects externally equipped weapons and saves them in their weapon set', () => {
+    const sword = {
+      id: 'sword', name: 'Sword', type: 'weapon',
+      system: { equipped: true }, getFlag: () => null
+    };
+    const actor: any = {
+      getFlag: () => ({
+        capacity: { mode: 'manual', maxWeight: 100, cols: 10, rows: 6 },
+        placements: { sword: null }, equipment: {}, containers: [],
+        weaponSets: {
+          active: 'I',
+          sets: {
+            I: { mainhand: null, offhand: null },
+            II: { mainhand: 'sword', offhand: null }
+          }
+        }
+      }),
+      items: [sword]
+    };
+    actor.items.get = (id: string) => actor.items.find((item: any) => item.id === id);
+
+    const inv: any = getActorInventory(actor);
+    expect(inv.weaponSets.active).toBe('II');
+    expect(inv.weaponSets.sets.II.mainhand).toBe('sword');
+    expect(inv.equipment.mainhand).toBe('sword');
+    expect(inv.placements.sword).toBeUndefined();
+  });
 });

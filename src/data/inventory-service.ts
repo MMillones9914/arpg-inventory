@@ -27,6 +27,7 @@ import { inventoryItemIds, isInventoryItem } from './inventory-items';
 import { canEditInventory } from './permissions';
 import { applyRevision, isStaleWrite, type InventoryWriteResult } from './inventory-sync';
 import { canPlace, createGridState, findFirstAvailable, placeItem } from '../engine/grid-engine';
+import { syncWeaponSetsFromEquipment } from './weapon-sets';
 
 function settingsDefaults() {
   try {
@@ -290,6 +291,10 @@ export function getActorInventory(actor: any) {
   const settings = settingsDefaults();
   const itemIds = inventoryItemIds([...(actor?.items ?? [])]);
   const inv = normalizeActorInventory(raw, itemIds, settings);
+
+  // dnd5e's equipped flags are the source of truth even when another module
+  // changes them: keep the active I/II loadout aligned before placing items.
+  syncWeaponSetsFromEquipment(actor, inv);
 
   // World setting is authoritative when readable (no per-actor mode toggle).
   const configuredMode = settings.defaultCapacityMode;

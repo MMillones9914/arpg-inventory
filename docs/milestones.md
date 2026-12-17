@@ -147,3 +147,17 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Con umbral configurado (ej. 50 o menos) la moneda usa el tamaño configurado (ej. 2x2) y la imagen configurada.
 - [x] Si no hay espacio en la grilla, no se puede recibir más monedas de ese tipo (bloqueo en actualización de currency).
 - [ ] Validación UX fina pendiente en Foundry real (configurar por moneda en mesa real, casos de bordes de rango/cambio de config).
+
+## M10 — Sincronización automática de sets de armas (0.11.3) ✅
+**Objetivo:** los sets I/II del inventario deben reflejar siempre qué armas están realmente equipadas en dnd5e, incluso si otro módulo cambia el equipo (ej. HUD tipo BG3), sin integración directa con ese módulo.
+
+### Entregables
+- [x] Helper puro que deriva manos principales/secundarias desde `system.equipped` (incluye armas de dos manos y escudos).
+- [x] Al detectar armas equipadas que ya estaban guardadas en un set, ese set pasa a ser el activo; si no coincide con ninguno, se actualiza el set activo.
+- [x] Un arma equipada nunca queda reservada simultáneamente en dos sets.
+- [x] Los hooks guardan el flag del actor aunque el cambio de equipo lo haya hecho otro usuario/módulo; los writes propios están marcados para no reprocesarlos.
+
+### Criterios de aceptación
+- [x] Cambiar de set en un módulo externo actualiza la barra de armas y el set activo del inventario sin recargar.
+- [x] Los sets guardados se conservan al desequipar todas las armas.
+- [x] Tests unitarios del helper y de la integración con `getActorInventory`.
