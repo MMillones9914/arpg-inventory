@@ -5,7 +5,7 @@ import { syncAttackMode } from '../data/dnd5e';
 import { getActorInventory, splitOverflowStacks, syncActorItems } from '../data/inventory-service';
 import { notifyRemoteInventoryUpdate, refreshInventoryForActor } from '../input/keybindings';
 import { isInventoryBatchActive } from '../utils/inventory-batch';
-import { COIN_KEYS, coinGridForAmount, coinVirtualId, normalizeCoinConfig, readActorCurrency, type CoinKey } from '../data/coins';
+import { COIN_KEYS, coinGridForAmount, coinVirtualId, normalizeCoinConfig, readActorCurrency, splitCoinStacks, type CoinKey } from '../data/coins';
 import { canPlace, createGridState, findFirstAvailable, placeItem } from '../engine/grid-engine';
 
 
@@ -60,23 +60,27 @@ function currencyFits(actor: any, proposedCurrency: Record<string, number>): { o
       const c = cfg[key];
       const amount = Math.max(0, Math.floor(Number(proposedCurrency[key] ?? 0) || 0));
       if (!c?.enabled || amount <= 0) continue;
-      const g = coinGridForAmount(c, amount);
-      const grid = { w: g.w, h: g.h, rotatable: false };
-      const id = coinVirtualId(key);
-      const existing = inv.placements?.[id];
-      let placed = false;
-      if (existing && canPlace(state, grid, existing.x, existing.y, false)) {
-        const next = placeItem(state, { id, grid, stack: { current: amount, max: amount }, stackKey: `coin:${key}` }, existing.x, existing.y, false);
-        if (next) { state = next; placed = true; }
-      }
-      if (!placed) {
-        const spot = findFirstAvailable(state, grid, false);
-        if (spot) {
-          const next = placeItem(state, { id, grid, stack: { current: amount, max: amount }, stackKey: `coin:${key}` }, spot.x, spot.y, false);
+      const chunks = splitCoinStacks(amount, c.stackMax);
+      for (let index = 0; index < chunks.length; index++) {
+        const chunk = chunks[index];
+        const g = coinGridForAmount(c, chunk);
+        const grid = { w: g.w, h: g.h, rotatable: false };
+        const id = coinVirtualId(key, index);
+        const existing = inv.placements?.[id];
+        let placed = false;
+        if (existing && canPlace(state, grid, existing.x, existing.y, false)) {
+          const next = placeItem(state, { id, grid, stack: { current: chunk, max: c.stackMax }, stackKey: `coin:${key}:${index}` }, existing.x, existing.y, false);
           if (next) { state = next; placed = true; }
         }
+        if (!placed) {
+          const spot = findFirstAvailable(state, grid, false);
+          if (spot) {
+            const next = placeItem(state, { id, grid, stack: { current: chunk, max: c.stackMax }, stackKey: `coin:${key}:${index}` }, spot.x, spot.y, false);
+            if (next) { state = next; placed = true; }
+          }
+        }
+        if (!placed) { missing.push(key); break; }
       }
-      if (!placed) missing.push(key);
     }
     return { ok: missing.length === 0, missing };
   } catch (_e) {

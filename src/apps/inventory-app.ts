@@ -43,7 +43,7 @@ import {
 import { containerPlaceholder, slotPlaceholder, zonePlaceholder } from '../data/placeholders';
 import { isContainerItem } from '../data/containers';
 import { isInventoryItem } from '../data/inventory-items';
-import { COIN_KEYS, coinGridForAmount, coinKeyFromVirtualId, coinVirtualId, getActorCurrencyAmount, isCoinVirtualId, normalizeCoinConfig, readActorCurrency, type CoinConfigMap, type CoinKey } from '../data/coins';
+import { COIN_KEYS, coinGridForAmount, coinImgForAmount, coinKeyFromVirtualId, coinVirtualId, getActorCurrencyAmount, isCoinVirtualId, normalizeCoinConfig, readActorCurrency, splitCoinStacks, type CoinConfigMap, type CoinKey } from '../data/coins';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
@@ -702,11 +702,20 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const c = cfg[key];
       const amount = Number(currency[key] ?? 0) || 0;
       if (!c?.enabled || amount <= 0) continue;
-      const grid = coinGridForAmount(c, amount);
-      tokens.push({
-        id: coinVirtualId(key), key, name: c.name, img: c.img, amount,
-        grid: { w: grid.w, h: grid.h, rotatable: false },
-        stack: { current: amount, max: amount }
+      const chunks = splitCoinStacks(amount, c.stackMax);
+      chunks.forEach((chunk, index) => {
+        const grid = coinGridForAmount(c, chunk);
+        const img = coinImgForAmount(c, chunk);
+        tokens.push({
+          id: coinVirtualId(key, index),
+          key,
+          index,
+          name: c.name,
+          img,
+          amount: chunk,
+          grid: { w: grid.w, h: grid.h, rotatable: false },
+          stack: { current: chunk, max: c.stackMax }
+        });
       });
     }
     return tokens;
@@ -735,7 +744,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     for (const coin of this._coinTokens()) {
       const p = this._normalizeCoinPlacement(coin.id, inv, coin);
-      const token = { id: coin.id, grid: coin.grid, stack: coin.stack, stackKey: `coin:${coin.key}` };
+      const token = { id: coin.id, grid: coin.grid, stack: coin.stack, stackKey: `coin:${coin.key}:${coin.index ?? 0}` };
       let placed: any = null;
       if (p && canPlace(state, coin.grid, p.x, p.y, false)) {
         placed = placeItem(state, token, p.x, p.y, false);
@@ -745,7 +754,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       }
       if (placed) {
         state = placed;
-        inv.placements[coin.id] = { x: placed.placements[coin.id].x, y: placed.placements[coin.id].y, w: placed.placements[coin.id].w, h: placed.placements[coin.id].h, rotated: false, stackKey: `coin:${coin.key}`, stack: coin.stack };
+        inv.placements[coin.id] = { x: placed.placements[coin.id].x, y: placed.placements[coin.id].y, w: placed.placements[coin.id].w, h: placed.placements[coin.id].h, rotated: false, stackKey: `coin:${coin.key}:${coin.index ?? 0}`, stack: coin.stack };
       } else {
         inv.placements[coin.id] = null;
       }
@@ -1487,8 +1496,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         (img as any).onerror = () => { img.src = 'icons/svg/coins.svg'; };
         el.appendChild(img);
         const qty = document.createElement('span');
-        qty.className = 'arpginv-stack';
-        qty.textContent = String(coin.amount);
+        qty.className = 'arpginv-item__stack';
+        qty.textContent = `x${coin.amount}`;
         el.appendChild(qty);
         const source = { kind: 'main', zoneId: 'main' };
         el.addEventListener('dragstart', (ev) => this._beginDrag(ev, coin.id, source));
@@ -1877,7 +1886,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       tabs.appendChild(btn);
     }
 
-    // Zone info: volume (cells) + weight.
+    // Zone info: volume (cells) + weight + coins (right side).
     const info = document.createElement('div');
     info.className = 'arpginv-zone-info';
     const usedCells = zoneUsedCells(zone);
@@ -1889,7 +1898,35 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           (sum: number, p: any) => sum + (p?.stack?.current ?? 1), 0
         )}/${zone.capacity.maxCount}`
       : `Weight ${zoneLoad.toFixed(1)}/${zone.capacity.maxWeight}`;
-    info.textContent = `Cells ${usedCells}/${totalCells} · ${capacityLabel}`;
+    const left = document.createElement('span');
+    left.className = 'arpginv-zone-info__left';
+    left.textContent = `Cells ${usedCells}/${totalCells} · ${capacityLabel}`;
+    info.appendChild(left);
+
+    const coins = document.createElement('div');
+    coins.className = 'arpginv-coins';
+    coins.title = this._localize('ARPGINV.Coins.Title', 'Coins');
+    const currency = readActorCurrency(this.actor);
+    const cfg = this._coinConfig();
+    for (const key of COIN_KEYS) {
+      const c = cfg[key];
+      if (!c?.enabled) continue;
+      const amount = Number(currency[key] ?? 0) || 0;
+      const chip = document.createElement('div');
+      chip.className = 'arpginv-coin';
+      chip.dataset.coin = key;
+      chip.title = `${c.name}: ${amount}`;
+      const img = document.createElement('img');
+      img.src = c.mainImg || c.low?.img || '';
+      img.alt = c.name;
+      (img as any).onerror = () => { img.src = 'icons/svg/coins.svg'; };
+      const val = document.createElement('span');
+      val.className = 'arpginv-coin__value';
+      val.textContent = String(amount);
+      chip.append(img, val);
+      coins.appendChild(chip);
+    }
+    info.appendChild(coins);
 
     const grid = this._buildGridElement(zone, inv, this.activeZone, true);
 

@@ -208,4 +208,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.11.0 (fix crítico capacidad por Fuerza: el modo del setting mundial es autoritativo para actores existentes, detección de STR/encumbrance más robusta y el grid se deriva de la carga real del actor; eliminada la UI experimental de papelera por ahora; base previa: fondos por tema, ventana no redimensionable, buscador/filtros/shortcuts, organizador best-fit, rotación/auto-hueco, warning dnd5e bonuses legacy)._
+_Última actualización: 0.11.1 (M10 monedas ajustado: config de monedas hacia abajo con check expandible y texto legible en dark; icono principal para contador a la derecha de Cells/Weight; 3 iconos por moneda (poco/medio/alto) y tamaño WxH por rango; max stack configurable; monedas se split en stacks físicos en grid y muestran cantidad como badge xN encima, igual que stackables; bloqueo si no hay espacio al recibir más)._

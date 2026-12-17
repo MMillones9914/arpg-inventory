@@ -23,6 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.11.1] - 2026-12-16
+
+### Changed
+- Coin config redesigned: expandable per-coin sections (checkbox to enable/configure), dark-readable layout, and vertical scroll.
+- Each coin now has a **main icon** (shown in the coin counter on the right side of Cells/Weight) and **3 range icons** (Poco/Medio/Alto) used by the grid stacks.
+- Coins now support a configurable **max per stack**; total currency is split into multiple physical stacks in the grid.
+- Coin stack quantity is shown as a normal stack badge on the item (`xN`), like other stackables.
+
+### Fixed
+- Coin config text/inputs are readable in dark mode.
+
 ## [0.11.0] - 2026-12-16
 
 ### Added
