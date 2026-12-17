@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.11.2] - 2026-12-17
+
+### Fixed
+- Coin config menu: fixed oversized icons (constrained preview sizes) and improved dark-mode readability (high-contrast text/inputs).
+- Coin stack image in the inventory grid now fills the full cell space (`cover`), while the quantity remains as the normal stack badge (`xN`) on top.
+
 ## [0.11.1] - 2026-12-16
 
 ### Changed

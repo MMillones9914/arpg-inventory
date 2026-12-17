@@ -1203,22 +1203,64 @@
   height: 16px;
   object-fit: contain;
   border: none;
+  flex: 0 0 auto;
 }
 .arpginv-coin__value { min-width: 10px; text-align: right; font-variant-numeric: tabular-nums; }
-.arpginv-item--coin img { object-fit: contain; padding: 2px; }
+/* Coin items: image fills the whole cell space; quantity badge stays on top. */
+.arpginv-grid .arpginv-item.arpginv-item--coin > img.arpginv-item__img,
+.arpginv-grid .arpginv-item.arpginv-item--coin > img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  display: block !important;
+  max-width: none !important;
+  max-height: none !important;
+}
 
 /* Coin config (readable in light/dark) */
-.arpg-coin-config__form { color: var(--color-text-primary, #1a1a1a); max-height: 100%; overflow: auto; padding-right: 4px; }
+.arpg-coin-config__form {
+  color: #1a1a1a;
+  max-height: 100%;
+  overflow: auto;
+  padding-right: 4px;
+}
 .theme-dark .arpg-coin-config__form,
-.arpginv-theme-dark .arpg-coin-config__form { color: #e8e8e8; }
-.arpg-coin-config__hint { margin: 0 0 10px; font-size: 12px; opacity: 0.9; line-height: 1.4; }
+body.theme-dark .arpg-coin-config__form,
+.arpginv-theme-dark .arpg-coin-config__form,
+.app.theme-dark .arpg-coin-config__form,
+.theme-dark .arpg-coin-config,
+body.theme-dark .arpg-coin-config {
+  color: #f5f5f5;
+}
+.theme-dark .arpg-coin-config__form label,
+.theme-dark .arpg-coin-config__form span,
+.theme-dark .arpg-coin-config__form p,
+.theme-dark .arpg-coin-config__form div,
+.theme-dark .arpg-coin-config__form small,
+.theme-dark .arpg-coin-config__form input,
+.theme-dark .arpg-coin-config__form button,
+body.theme-dark .arpg-coin-config__form label,
+body.theme-dark .arpg-coin-config__form span,
+body.theme-dark .arpg-coin-config__form p,
+body.theme-dark .arpg-coin-config__form div,
+body.theme-dark .arpg-coin-config__form small,
+body.theme-dark .arpg-coin-config__form input,
+body.theme-dark .arpg-coin-config__form button {
+  color: inherit;
+}
+.arpg-coin-config__hint { margin: 0 0 10px; font-size: 12px; opacity: 1; line-height: 1.4; color: inherit; }
 .arpg-coin-config__list { display: flex; flex-direction: column; gap: 10px; }
 .arpg-coin-config__card {
-  border: 1px solid var(--color-border-light-tertiary, rgba(120,120,120,0.35));
+  border: 1px solid rgba(120,120,120,0.35);
   border-radius: 6px;
   background: rgba(128,128,128,0.06);
 }
-.arpg-coin-config__card.is-enabled { background: rgba(128,128,128,0.1); }
+.arpg-coin-config__card.is-enabled { background: rgba(128,128,128,0.12); }
 .arpg-coin-config__head {
   display: flex;
   align-items: center;
@@ -1226,15 +1268,30 @@
   padding: 8px 10px;
   cursor: pointer;
   font-weight: 600;
+  color: inherit;
 }
-.arpg-coin-config__title small { opacity: 0.75; font-weight: normal; }
+.arpg-coin-config__title { color: inherit; }
+.arpg-coin-config__title small { opacity: 0.9; font-weight: normal; color: inherit; }
 .arpg-coin-config__spacer { flex: 1; }
-.arpg-coin-config__toggle-hint { font-size: 11px; opacity: 0.75; font-weight: normal; }
-.arpg-coin-config__icon { width: 28px; height: 28px; object-fit: contain; }
+.arpg-coin-config__toggle-hint { font-size: 11px; opacity: 1; font-weight: normal; color: inherit; }
+.arpg-coin-config__icon,
+.arpg-coin-config img.arpg-coin-config__icon {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px;
+  min-height: 28px;
+  max-width: 28px !important;
+  max-height: 28px !important;
+  object-fit: contain;
+  flex: 0 0 28px;
+  display: block;
+  border: none;
+}
 .arpg-coin-config__body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
 .arpg-coin-config__body[hidden] { display: none !important; }
 .arpg-coin-config__row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
-.arpg-coin-config__field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.arpg-coin-config__field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: inherit; }
+.arpg-coin-config__field > span { color: inherit; opacity: 1; }
 .arpg-coin-config__field--grow { flex: 1 1 220px; min-width: 180px; }
 .arpg-coin-config__field--small { width: 110px; flex: 0 0 auto; }
 .arpg-coin-config__imgrow { display: flex; gap: 4px; align-items: center; }
@@ -1247,17 +1304,45 @@
   padding: 6px 8px;
   border-radius: 4px;
   background: rgba(0,0,0,0.06);
+  color: inherit;
 }
-.theme-dark .arpg-coin-config__range { background: rgba(255,255,255,0.05); }
-.arpg-coin-config__range-title { font-weight: 700; align-self: center; }
-.arpg-coin-config__range-icon { width: 32px; height: 32px; object-fit: contain; align-self: center; }
+.theme-dark .arpg-coin-config__range,
+body.theme-dark .arpg-coin-config__range { background: rgba(255,255,255,0.06); }
+.arpg-coin-config__range-title { font-weight: 700; align-self: center; color: inherit; }
+.arpg-coin-config__range-icon,
+.arpg-coin-config img.arpg-coin-config__range-icon {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px;
+  min-height: 32px;
+  max-width: 32px !important;
+  max-height: 32px !important;
+  object-fit: contain;
+  align-self: center;
+  flex: 0 0 32px;
+  display: block;
+  border: none;
+  background: rgba(0,0,0,0.15);
+  border-radius: 4px;
+}
 .arpg-coin-config__size { display: inline-flex; align-items: center; gap: 4px; }
 .arpg-coin-config__size input { width: 52px; }
-.arpg-coin-config__maxnote { font-size: 11px; opacity: 0.8; align-self: center; padding-bottom: 6px; }
+.arpg-coin-config__maxnote { font-size: 11px; opacity: 1; align-self: center; padding-bottom: 6px; color: inherit; }
 .arpg-coin-config__footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .arpg-coin-config__form input[type="text"],
 .arpg-coin-config__form input[type="number"] {
   color: inherit;
-  background: var(--color-bg-option, rgba(255,255,255,0.08));
-  border: 1px solid var(--color-border-light-tertiary, rgba(120,120,120,0.4));
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(120,120,120,0.45);
+}
+.theme-dark .arpg-coin-config__form input[type="text"],
+.theme-dark .arpg-coin-config__form input[type="number"],
+body.theme-dark .arpg-coin-config__form input[type="text"],
+body.theme-dark .arpg-coin-config__form input[type="number"] {
+  color: #f2f2f2;
+  background: rgba(0,0,0,0.35);
+  border-color: rgba(180,180,180,0.35);
+}
+.arpg-coin-config__form .arpginv-btn {
+  color: inherit;
 }
