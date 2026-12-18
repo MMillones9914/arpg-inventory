@@ -233,6 +233,7 @@
 
 .arpginv-item__stack {
   position: absolute;
+  z-index: 2;
   bottom: 1px;
   right: 2px;
   font-size: 9px;
@@ -1252,19 +1253,16 @@
   display: block !important;
   max-width: none !important;
   max-height: none !important;
+  z-index: 0 !important;
 }
 
-/* Rotated coin stack: keep the same scale as the unrotated footprint. */
-.arpginv-grid .arpginv-item.arpginv-item--coin.arpginv-item--coin-rotated > img.arpginv-item__img--rotated {
-  width: var(--arpginv-rotate-width, 100%) !important;
-  height: var(--arpginv-rotate-height, 100%) !important;
-  object-fit: cover !important;
-  transform: rotate(90deg) !important;
-}
+/* Rotation is shown by the frame + badge; the artwork stays upright so it
+   never distorts or spills out of the swapped WxH cell. */
 .arpginv-item__rotate-mark {
   position: absolute;
   top: 1px;
   left: 2px;
+  z-index: 2;
   font-size: 11px;
   line-height: 1;
   color: #fff;

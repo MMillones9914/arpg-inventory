@@ -218,3 +218,15 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Una pila 1×2 se rota a 2×1, se guarda y conserva su orientación al reabrir el inventario o al recibir más monedas.
 - [x] Eliminar una pila reduce la cantidad real del actor y la pila desaparece tras el render; cancelar la confirmación no cambia nada.
 - [x] El contador a la derecha de `Cells/Weight` abre el popup con el total y el desglose de las cinco monedas.
+
+## M11 — Ajuste de tooltip y arte rotado (0.11.8) ✅
+**Objetivo:** evitar información repetida y que la rotación no degrade visualmente la moneda.
+
+### Entregables
+- [x] El tooltip de monedas muestra una sola cantidad (el total de `system.currency`) y ya no repite el `amount` de la pila ni la pista de clic derecho.
+- [x] La rotación sigue siendo real en el grid (`placement.rotated` + `WxH`), pero el `<img>` no se gira: mantiene su proporción y llena el marco intercambiado.
+- [x] Imagen en capa inferior y badges/marca de rotación por encima (`z-index: 2`), sin salirse del recuadro.
+
+### Criterios de aceptación
+- [x] Al pasar el mouse sobre una pila de 50 monedas dentro de un total de 120, aparece solo `Cantidad: 120` una vez.
+- [x] Una pila rotada 2×1 muestra el icono sin deformación y la insignia `xN` dentro de la celda.

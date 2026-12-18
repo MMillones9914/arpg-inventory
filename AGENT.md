@@ -1,6 +1,6 @@
 # AGENT.md — Guía del agente de desarrollo
 
-> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.11.7**.
+> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.11.8**.
 
 ---
 
@@ -157,7 +157,7 @@ Permisos: el GM edita cualquier actor; un jugador solo edita los actores que pos
 
 Rendimiento: `_renderHTML()` trata la lectura del inventario como operación de solo lectura y solo escribe el flag cuando `_autoPlaceAll()` o el paso de monedas cambian realmente `placements`. `refreshInventoryForActor()` y `notifyRemoteInventoryUpdate()` agrupan varios hooks del mismo tick en un solo `render()` mediante `queueMicrotask()`. Los manejadores de drag/atajos reutilizan el `inv` ya leído en vez de llamar otra vez a `getActorInventory()`/`_zoneDefs()`, y `_buildMainEngineState()` calcula los tokens de monedas una sola vez.
 
-Monedas: los tokens virtuales `arpg-coin:<key>:<index>` se derivan siempre de `actor.system.currency`; no se crean Items. Cada pila usa el mismo contrato de colocación que un objeto real: `placement.rotated` indica la orientación y `w`/`h` guardan la huella ya intercambiada, por lo que la rotación sobrevive al render, al arrastre (`R`) y a la validación `currencyFits()` al aumentar monedas. El menú contextual ofrece información, rotar y eliminar; eliminar resta la cantidad de la pila de la currency real (con confirmación) y el render limpia los IDs que ya no existen. El contador de la barra de zona abre un popup con el total, el valor en gp y el desglose por moneda; los textos y estilos del popup son legibles en light/dark.
+Monedas: los tokens virtuales `arpg-coin:<key>:<index>` se derivan siempre de `actor.system.currency`; no se crean Items. Cada pila usa el mismo contrato de colocación que un objeto real: `placement.rotated` indica la orientación y `w`/`h` guardan la huella ya intercambiada, por lo que la rotación sobrevive al render, al arrastre (`R`) y a la validación `currencyFits()` al aumentar monedas. El menú contextual ofrece información, rotar y eliminar; eliminar resta la cantidad de la pila de la currency real (con confirmación) y el render limpia los IDs que ya no existen. El contador de la barra de zona abre un popup con el total, el valor en gp y el desglose por moneda; los textos y estilos del popup son legibles en light/dark. El tooltip muestra una sola cantidad (el total de la moneda) y omite la pista de clic derecho. Al rotar, el marco intercambia `WxH` pero el `<img>` se mantiene upright para no deformarse; la imagen queda en la capa inferior y la insignia `xN` y la marca `⟳` van encima (`z-index: 2`) dentro del recuadro.
 
 ---
 

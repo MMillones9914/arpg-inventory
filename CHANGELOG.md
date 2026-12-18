@@ -18,6 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cross-window drag & drop no longer depends on the `drop` event landing on the trash window: a dragend fallback based on the final pointer position resolves the destination (trash, grid cell, equipment slot or container tab) and prevents double moves.
 - The shared inventory grid builder now powers the trash grid, so placement, stacking, validation, rotation preview and drop-id resolution are identical in both windows.
 
+## [0.11.8] - 2026-12-18
+
+### Changed
+- El tooltip de las pilas de monedas muestra una sola cantidad: el total real de esa moneda en `system.currency`. Se eliminó la línea duplicada del `amount` de la pila (ya visible en la insignia `xN`) y la pista de "clic derecho", que es evidente al abrir el menú.
+- Al rotar una pila, el marco y los badges cambian con la huella `WxH`, pero la imagen permanece upright: se eliminó la rotación visual del `<img>` que deformaba el icono dentro de la celda.
+
+### Fixed
+- La imagen, la insignia de cantidad y la marca de rotación quedan dentro del recuadro de la celda: la imagen va en la capa inferior y los indicadores `z-index: 2` por encima, sin desbordarse.
+
 ## [0.11.7] - 2026-12-18
 
 ### Added

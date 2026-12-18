@@ -766,15 +766,15 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const total = readActorCurrency(this.actor)[coin.key] ?? 0;
     return [
       { label: t('InfoDenomination', 'Moneda'), value: coin.name },
-      { label: t('InfoAmount', 'Cantidad'), value: String(coin.amount) },
-      { label: t('InfoTotal', 'Total'), value: String(total) },
+      // The stack badge already shows the chunk; the tooltip shows the real
+      // currency amount once, so both numbers are never repeated.
+      { label: t('InfoAmount', 'Cantidad'), value: String(total) },
       {
         label: t('InfoStacks', 'Pilas'),
         value: String(splitCoinStacks(total, cfg.stackMax).length)
       },
       { label: t('InfoMaxPerStack', 'Máx. por pila'), value: String(cfg.stackMax) },
-      { label: t('InfoSize', 'Tamaño'), value: `${coin.grid.w}×${coin.grid.h}` },
-      { label: t('ContextHint', 'Clic derecho: info, rotar o eliminar'), value: '·' }
+      { label: t('InfoSize', 'Tamaño'), value: `${coin.grid.w}×${coin.grid.h}` }
     ];
   }
 
@@ -1723,15 +1723,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         el.setAttribute('role', 'button');
         el.setAttribute('aria-label', `${coin.name}: ${coin.amount}${rotated ? ' · ' + this._localize('ARPGINV.App.ContextRotate', 'Rotar') : ''}`);
         const img = document.createElement('img');
-        img.className = `arpginv-item__img${rotated ? ' arpginv-item__img--rotated' : ''}`;
+        // Keep the artwork upright and filling the effective frame; rotating
+        // the <img> itself distorted the icon inside a swapped WxH cell.
+        img.className = 'arpginv-item__img';
         img.src = coin.img;
         img.alt = coin.name;
         img.draggable = false;
         img.style.pointerEvents = 'none';
-        if (rotated) {
-          img.style.setProperty('--arpginv-rotate-width', `${coin.grid.w * CELL_SIZE}px`);
-          img.style.setProperty('--arpginv-rotate-height', `${coin.grid.h * CELL_SIZE}px`);
-        }
         (img as any).onerror = () => { img.src = 'icons/svg/coins.svg'; };
         el.appendChild(img);
         const qty = document.createElement('span');

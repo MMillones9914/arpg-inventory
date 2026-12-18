@@ -97,7 +97,6 @@
       "InfoDisabled": "disabled",
       "InfoClose": "Close",
       "ContextInfo": "Coin information",
-      "ContextHint": "Right-click: info, rotate or delete",
       "ContextRotate": "Rotate stack",
       "ContextDelete": "Delete stack",
       "DeleteTitle": "Delete coin stack",

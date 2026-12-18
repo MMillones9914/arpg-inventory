@@ -146,4 +146,21 @@ describe('virtual coin actions', () => {
     expect(dialogArgs.content).toContain('<strong>12</strong>');
     expect(dialogArgs.content).toContain('ARPGINV.Coins.InfoGp');
   });
+
+  it('shows the currency amount once in the tooltip and drops the right-click hint', () => {
+    const coin = app._coinTokens()[0];
+    const lines = app._coinTooltipLines(coin);
+    const labels = lines.map((line: any) => line.label);
+
+    expect(labels).toEqual([
+      'ARPGINV.Coins.InfoDenomination',
+      'ARPGINV.Coins.InfoAmount',
+      'ARPGINV.Coins.InfoStacks',
+      'ARPGINV.Coins.InfoMaxPerStack',
+      'ARPGINV.Coins.InfoSize'
+    ]);
+    expect(lines.find((line: any) => line.label === 'ARPGINV.Coins.InfoAmount').value).toBe('12');
+    expect(labels).not.toContain('ARPGINV.Coins.InfoTotal');
+    expect(labels).not.toContain('ARPGINV.Coins.ContextHint');
+  });
 });
