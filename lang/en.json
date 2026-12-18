@@ -82,6 +82,29 @@
         "Hint": "Opens or closes the ARPG inventory window (default: B)."
       }
     },
+    "Coins": {
+      "Title": "Coins",
+      "InfoTitle": "Coin information",
+      "InfoHint": "Click to view the total and the coin breakdown",
+      "InfoTotal": "Total coins",
+      "InfoTotalValue": "Total value",
+      "InfoGp": "gp",
+      "InfoDenomination": "Coin",
+      "InfoAmount": "Amount",
+      "InfoStacks": "Stacks",
+      "InfoMaxPerStack": "Max per stack",
+      "InfoSize": "Size",
+      "InfoDisabled": "disabled",
+      "InfoClose": "Close",
+      "ContextInfo": "Coin information",
+      "ContextHint": "Right-click: info, rotate or delete",
+      "ContextRotate": "Rotate stack",
+      "ContextDelete": "Delete stack",
+      "DeleteTitle": "Delete coin stack",
+      "DeleteContent": "Delete {name} x{amount}? This subtracts {amount} {key} from the actor's real currency.",
+      "DeleteFailed": "The coins could not be deleted.",
+      "Deleted": "Deleted {name} x{amount}."
+    },
     "Trash": {
       "Title": "Trash",
       "Toggle": "Open trash",

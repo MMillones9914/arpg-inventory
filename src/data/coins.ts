@@ -153,6 +153,71 @@ export function readActorCurrency(actor: any): Record<CoinKey, number> {
   return out;
 }
 
+/** Standard 5e value of one coin, expressed in gold pieces. */
+export const COIN_GP_VALUE: Record<CoinKey, number> = {
+  pp: 10, gp: 1, ep: 0.5, sp: 0.1, cp: 0.01
+};
+
+export interface CoinSummaryRow {
+  key: CoinKey;
+  name: string;
+  enabled: boolean;
+  total: number;
+  stackMax: number;
+  stacks: number;
+  img: string;
+}
+
+/**
+ * General information shown in the coin popup. Disabled denominations are
+ * included: they are still real currency on the actor even if they have no
+ * icon in the inventory counter/grid.
+ */
+export function coinSummary(config: CoinConfigMap, currency: Record<CoinKey, number>): CoinSummaryRow[] {
+  const rows: CoinSummaryRow[] = [];
+  for (const key of COIN_KEYS) {
+    const c = config[key];
+    const total = Math.max(0, Math.floor(Number(currency?.[key] ?? 0) || 0));
+    rows.push({
+      key,
+      name: c?.name ?? DEFAULTS[key].name,
+      enabled: c?.enabled === true,
+      total,
+      stackMax: c?.stackMax ?? DEFAULT_COIN_CONFIG[key].stackMax,
+      stacks: splitCoinStacks(total, c?.stackMax ?? DEFAULT_COIN_CONFIG[key].stackMax).length,
+      img: c?.mainImg || c?.low?.img || DEFAULTS[key].img
+    });
+  }
+  return rows;
+}
+
+/** Total number of physical coins, regardless of denomination. */
+export function coinTotalCount(currency: Record<CoinKey, number>): number {
+  return COIN_KEYS.reduce((sum, key) => sum + Math.max(0, Math.floor(Number(currency?.[key] ?? 0) || 0)), 0);
+}
+
+/** Total worth of the actor's currency in gp (integer copper avoids drift). */
+export function coinTotalGp(currency: Record<CoinKey, number>): number {
+  const copper = COIN_KEYS.reduce((sum, key) => {
+    const amount = Math.max(0, Math.floor(Number(currency?.[key] ?? 0) || 0));
+    return sum + amount * Math.round(COIN_GP_VALUE[key] * 100);
+  }, 0);
+  return copper / 100;
+}
+
+/** Currency left after deleting one physical stack; never goes negative. */
+export function currencyAfterRemovingStack(
+  currency: Record<CoinKey, number>,
+  key: CoinKey,
+  amount: number
+): Record<CoinKey, number> {
+  const next = { ...currency } as Record<CoinKey, number>;
+  const current = Math.max(0, Math.floor(Number(next[key] ?? 0) || 0));
+  const removed = Math.max(0, Math.floor(Number(amount) || 0));
+  next[key] = Math.max(0, current - removed);
+  return next;
+}
+
 /** Split a denomination amount into stack chunks by configured max. */
 export function splitCoinStacks(amount: number, stackMax: number): number[] {
   const total = Math.max(0, Math.floor(Number(amount) || 0));

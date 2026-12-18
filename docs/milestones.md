@@ -202,3 +202,19 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 ### Criterios de aceptación
 - [x] Colocar un item en III y cambiar de set no lo devuelve al inventario.
 - [x] Al volver a III se vuelve a equipar el mismo documento elegido.
+
+## M11 — Rotación, eliminación e información de monedas (0.11.7) ✅
+**Objetivo:** las monedas siguen siendo tokens virtuales respaldados por `actor.system.currency`, pero se comportan como el resto del inventario: se pueden rotar, eliminar y consultar su información general.
+
+### Entregables
+- [x] Rotación persistente de cada pila virtual mediante `placement.rotated` y huella `WxH` intercambiada; compatible con el arrastre (`R`) y con el recálculo del grid.
+- [x] Menú contextual de monedas con información, rotación y eliminación, respetando permisos de edición.
+- [x] Eliminar una pila resta su cantidad de `actor.system.currency` tras confirmación, sin crear Items reales ni dejar placements huérfanos.
+- [x] Popup de información general con total de monedas, valor en gp y desglose por moneda, abierto desde el contador y desde el menú de la pila.
+- [x] Tooltip específico para pilas de monedas y estilo legible en temas claros/oscuros.
+- [x] Tests de helpers puros, menú contextual, rotación, eliminación y popup.
+
+### Criterios de aceptación
+- [x] Una pila 1×2 se rota a 2×1, se guarda y conserva su orientación al reabrir el inventario o al recibir más monedas.
+- [x] Eliminar una pila reduce la cantidad real del actor y la pila desaparece tras el render; cancelar la confirmación no cambia nada.
+- [x] El contador a la derecha de `Cells/Weight` abre el popup con el total y el desglose de las cinco monedas.

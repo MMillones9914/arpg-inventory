@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { coinGridForAmount, coinImgForAmount, coinRangeForAmount, normalizeCoinConfig, splitCoinStacks } from '../../src/data/coins';
+import {
+  coinGridForAmount,
+  coinImgForAmount,
+  coinRangeForAmount,
+  coinSummary,
+  coinTotalCount,
+  coinTotalGp,
+  currencyAfterRemovingStack,
+  normalizeCoinConfig,
+  splitCoinStacks
+} from '../../src/data/coins';
 
 describe('coin config', () => {
   it('selects size and image by amount ranges (low/medium/high)', () => {
@@ -43,5 +53,37 @@ describe('coin config', () => {
     expect(splitCoinStacks(10, 50)).toEqual([10]);
     expect(splitCoinStacks(50, 50)).toEqual([50]);
     expect(splitCoinStacks(120, 50)).toEqual([50, 50, 20]);
+  });
+
+  it('summarizes every denomination, including disabled ones', () => {
+    const cfg = normalizeCoinConfig(null);
+    const currency = { pp: 3, gp: 120, ep: 0, sp: 45, cp: 600 };
+    const rows = coinSummary(cfg, currency);
+
+    expect(rows.map((row) => row.key)).toEqual(['pp', 'gp', 'ep', 'sp', 'cp']);
+    expect(rows[0].enabled).toBe(false);
+    expect(rows[0].total).toBe(3);
+    const gp = rows.find((row) => row.key === 'gp');
+    expect(gp?.total).toBe(120);
+    expect(gp?.stacks).toBe(3);
+    expect(gp?.stackMax).toBe(50);
+  });
+
+  it('computes total coin count and total value in gp', () => {
+    const currency = { pp: 2, gp: 10, ep: 4, sp: 5, cp: 100 };
+    expect(coinTotalCount(currency)).toBe(121);
+    // 20 + 10 + 2 + 0.5 + 1 = 33.5 gp
+    expect(coinTotalGp(currency)).toBe(33.5);
+  });
+
+  it('removes one stack from currency without going negative or mutating input', () => {
+    const currency = { pp: 0, gp: 20, ep: 0, sp: 0, cp: 0 };
+    const next = currencyAfterRemovingStack(currency, 'gp', 50);
+    expect(next.gp).toBe(0);
+    expect(currency.gp).toBe(20);
+
+    const partial = currencyAfterRemovingStack(currency, 'gp', 8);
+    expect(partial.gp).toBe(12);
+    expect(partial).not.toBe(currency);
   });
 });

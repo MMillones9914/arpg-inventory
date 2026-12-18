@@ -66,20 +66,25 @@ function currencyFits(actor: any, proposedCurrency: Record<string, number>): { o
       for (let index = 0; index < chunks.length; index++) {
         const chunk = chunks[index];
         const g = coinGridForAmount(c, chunk);
-        const grid = { w: g.w, h: g.h, rotatable: false };
+        const grid = { w: g.w, h: g.h, rotatable: true };
         const id = coinVirtualId(key, index);
         const existing = inv.placements?.[id];
+        const rotated = existing?.rotated === true;
+        const token = { id, grid, stack: { current: chunk, max: c.stackMax }, stackKey: `coin:${key}:${index}` };
+        const tryPlace = (x: number, y: number, useRotation: boolean) => {
+          const next = placeItem(state, token, x, y, useRotation);
+          if (!next) return false;
+          state = next;
+          return true;
+        };
         let placed = false;
-        if (existing && canPlace(state, grid, existing.x, existing.y, false)) {
-          const next = placeItem(state, { id, grid, stack: { current: chunk, max: c.stackMax }, stackKey: `coin:${key}:${index}` }, existing.x, existing.y, false);
-          if (next) { state = next; placed = true; }
+        if (existing && canPlace(state, grid, existing.x, existing.y, rotated)) {
+          placed = tryPlace(existing.x, existing.y, rotated);
         }
         if (!placed) {
-          const spot = findFirstAvailable(state, grid, false);
-          if (spot) {
-            const next = placeItem(state, { id, grid, stack: { current: chunk, max: c.stackMax }, stackKey: `coin:${key}:${index}` }, spot.x, spot.y, false);
-            if (next) { state = next; placed = true; }
-          }
+          const spot = findFirstAvailable(state, grid, rotated)
+            ?? (rotated ? findFirstAvailable(state, grid, false) : null);
+          if (spot) placed = tryPlace(spot.x, spot.y, rotated && canPlace(state, grid, spot.x, spot.y, rotated));
         }
         if (!placed) { missing.push(key); break; }
       }

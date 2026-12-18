@@ -45,7 +45,22 @@ import { containerPlaceholder, slotPlaceholder, zonePlaceholder } from '../data/
 import { isContainerItem } from '../data/containers';
 import { isInventoryItem } from '../data/inventory-items';
 import { UNARMED_FIST_SVG, isUnarmedStrikeItem } from '../data/unarmed';
-import { COIN_KEYS, coinGridForAmount, coinImgForAmount, coinKeyFromVirtualId, coinVirtualId, getActorCurrencyAmount, isCoinVirtualId, normalizeCoinConfig, readActorCurrency, splitCoinStacks, type CoinConfigMap, type CoinKey } from '../data/coins';
+import {
+  COIN_KEYS,
+  coinGridForAmount,
+  coinImgForAmount,
+  coinSummary,
+  coinTotalCount,
+  coinTotalGp,
+  coinVirtualId,
+  currencyAfterRemovingStack,
+  isCoinVirtualId,
+  normalizeCoinConfig,
+  readActorCurrency,
+  splitCoinStacks,
+  type CoinConfigMap,
+  type CoinKey
+} from '../data/coins';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
@@ -134,6 +149,15 @@ function appendStackBadge(parent: HTMLElement, item: any) {
 function itemTooltip(item: any, fallback = '') {
   const lines = tooltipLines(item);
   return lines.length ? lines.map((line) => `${line.label}: ${line.value}`).join(' · ') : fallback;
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export class InventoryApp extends foundry.applications.api.ApplicationV2 {
@@ -679,8 +703,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (this._isCoinId(item?.id) || this._isCoinId(item)) {
       const id = typeof item === 'string' ? item : item?.id;
       const coin = this._coinTokens().find((c: any) => c.id === id);
-      const g = coin?.grid ?? { w: 1, h: 1, rotatable: false };
-      return { w: g.w, h: g.h, rotatable: false };
+      const g = coin?.grid ?? { w: 1, h: 1, rotatable: true };
+      const swap = !!rotated && g.rotatable;
+      return { w: swap ? g.h : g.w, h: swap ? g.w : g.h, rotatable: g.rotatable };
     }
     const base = getItemGrid(item);
     const swap = !!rotated && base.rotatable;
@@ -727,12 +752,30 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           name: c.name,
           img,
           amount: chunk,
-          grid: { w: grid.w, h: grid.h, rotatable: false },
+          grid: { w: grid.w, h: grid.h, rotatable: true },
           stack: { current: chunk, max: c.stackMax }
         });
       });
     }
     return tokens;
+  }
+
+  _coinTooltipLines(coin: any): Array<{ label: string; value: string; rarity?: string }> {
+    const cfg = this._coinConfig()[coin.key];
+    const t = (key: string, fallback: string) => this._localize(`ARPGINV.Coins.${key}`, fallback);
+    const total = readActorCurrency(this.actor)[coin.key] ?? 0;
+    return [
+      { label: t('InfoDenomination', 'Moneda'), value: coin.name },
+      { label: t('InfoAmount', 'Cantidad'), value: String(coin.amount) },
+      { label: t('InfoTotal', 'Total'), value: String(total) },
+      {
+        label: t('InfoStacks', 'Pilas'),
+        value: String(splitCoinStacks(total, cfg.stackMax).length)
+      },
+      { label: t('InfoMaxPerStack', 'Máx. por pila'), value: String(cfg.stackMax) },
+      { label: t('InfoSize', 'Tamaño'), value: `${coin.grid.w}×${coin.grid.h}` },
+      { label: t('ContextHint', 'Clic derecho: info, rotar o eliminar'), value: '·' }
+    ];
   }
 
   _isCoinId(id: any) { return isCoinVirtualId(id); }
@@ -759,17 +802,26 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     for (const coin of coins) {
       const p = this._normalizeCoinPlacement(coin.id, inv, coin);
+      const rotated = p?.rotated === true;
       const token = { id: coin.id, grid: coin.grid, stack: coin.stack, stackKey: `coin:${coin.key}:${coin.index ?? 0}` };
       let placed: any = null;
-      if (p && canPlace(state, coin.grid, p.x, p.y, false)) {
-        placed = placeItem(state, token, p.x, p.y, false);
-      } else {
-        const spot = findFirstAvailable(state, coin.grid, false);
-        if (spot) placed = placeItem(state, token, spot.x, spot.y, false);
+      if (p && canPlace(state, coin.grid, p.x, p.y, rotated)) {
+        placed = placeItem(state, token, p.x, p.y, rotated);
+      }
+      if (!placed) {
+        const spot = findFirstAvailable(state, coin.grid, rotated)
+          ?? (rotated ? findFirstAvailable(state, coin.grid, false) : null);
+        if (spot) placed = placeItem(state, token, spot.x, spot.y, rotated && canPlace(state, coin.grid, spot.x, spot.y, rotated));
       }
       if (placed) {
         state = placed;
-        inv.placements[coin.id] = { x: placed.placements[coin.id].x, y: placed.placements[coin.id].y, w: placed.placements[coin.id].w, h: placed.placements[coin.id].h, rotated: false, stackKey: `coin:${coin.key}:${coin.index ?? 0}`, stack: coin.stack };
+        const saved = placed.placements[coin.id];
+        inv.placements[coin.id] = {
+          x: saved.x, y: saved.y, w: saved.w, h: saved.h,
+          rotated: saved.rotated === true,
+          stackKey: `coin:${coin.key}:${coin.index ?? 0}`,
+          stack: coin.stack
+        };
       } else {
         inv.placements[coin.id] = null;
       }
@@ -1116,8 +1168,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   _showTooltip(target: HTMLElement) {
     const itemId = target.dataset.itemId;
-    const item = itemId ? this.actor?.items?.get?.(itemId) : null;
-    const lines = tooltipLines(item);
+    const coin = this._isCoinId(itemId)
+      ? this._coinTokens().find((c: any) => c.id === itemId)
+      : null;
+    const item = coin ? null : (itemId ? this.actor?.items?.get?.(itemId) : null);
+    const lines = coin ? this._coinTooltipLines(coin) : tooltipLines(item);
     if (!lines.length) return;
     let tip = this._tooltipEl;
     if (!tip) {
@@ -1188,6 +1243,42 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   /** dnd5e refreshes `ui.context.menuItems` from an `onOpen` callback. */
   _onContextMenuOpen(target: HTMLElement) {
     const itemId = (target?.closest?.('[data-item-id]') as HTMLElement | null)?.dataset?.itemId;
+    if (this._isCoinId(itemId)) {
+      const coin = this._coinTokens().find((c: any) => c.id === itemId);
+      if (!coin) return;
+      const t = (key: string, fallback: string) => this._localize(`ARPGINV.Coins.${key}`, fallback);
+      ui.context.menuItems = [
+        {
+          name: 'arpg-coin-info',
+          icon: '<i class="fa-solid fa-circle-info"></i>',
+          label: t('ContextInfo', 'Información de monedas'),
+          group: 'info',
+          callback: () => this._showCoinInfo(),
+          onClick: () => this._showCoinInfo()
+        },
+        {
+          name: 'arpg-coin-rotate',
+          icon: '<i class="fa-solid fa-rotate-right"></i>',
+          label: t('ContextRotate', 'Rotar pila'),
+          group: 'action',
+          condition: () => this.editable,
+          visible: () => this.editable,
+          callback: () => void this._rotateCoinStack(String(itemId)),
+          onClick: () => void this._rotateCoinStack(String(itemId))
+        },
+        {
+          name: 'arpg-coin-delete',
+          icon: '<i class="fa-solid fa-trash"></i>',
+          label: t('ContextDelete', 'Eliminar pila'),
+          group: 'action',
+          condition: () => this.editable,
+          visible: () => this.editable,
+          callback: () => void this._deleteCoinStack(String(itemId)),
+          onClick: () => void this._deleteCoinStack(String(itemId))
+        }
+      ];
+      return;
+    }
     const item = this.actor?.items?.get?.(itemId);
     let options: any[] = [];
     try {
@@ -1325,6 +1416,130 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     playInventorySound('place');
     this.render(true);
     return true;
+  }
+
+  async _rotateCoinStack(itemId?: string) {
+    if (!this.editable || !itemId || !this._isCoinId(itemId)) return false;
+    const coin = this._coinTokens().find((c: any) => c.id === itemId);
+    if (!coin?.grid?.rotatable) return false;
+    const inv = getActorInventory(this.actor);
+    const zone = getInventoryZone(inv, 'main');
+    if (!zone) return false;
+    const state = this._buildMainEngineState(zone);
+    const current = state.placements?.[itemId];
+    if (!current) return false;
+
+    const removed = removeItem(state, itemId);
+    const nextRotated = current.rotated !== true;
+    const token = {
+      id: itemId,
+      grid: coin.grid,
+      stack: coin.stack,
+      stackKey: `coin:${coin.key}:${coin.index ?? 0}`
+    };
+    let placed = placeItem(removed, token, current.x, current.y, nextRotated);
+    if (!placed) {
+      const spot = findFirstAvailable(removed, coin.grid, nextRotated);
+      if (spot) placed = placeItem(removed, token, spot.x, spot.y, nextRotated);
+    }
+    if (!placed) {
+      ui.notifications?.warn(this._localize('ARPGINV.App.CannotRotate', 'No hay espacio para rotar este item.'));
+      playInventorySound('invalid');
+      return false;
+    }
+
+    zone.placements = placed.placements;
+    if (!(await this._saveInventory(inv))) return false;
+    playInventorySound('place');
+    this.render(true);
+    return true;
+  }
+
+  async _deleteCoinStack(itemId?: string) {
+    if (!this.editable || !itemId || !this._isCoinId(itemId)) return false;
+    const coin = this._coinTokens().find((c: any) => c.id === itemId);
+    if (!coin) return false;
+    const t = (key: string, fallback: string) => this._localize(`ARPGINV.Coins.${key}`, fallback);
+    const DialogV2 = (foundry as any)?.applications?.api?.DialogV2;
+    if (DialogV2?.confirm) {
+      const content = t('DeleteContent', '¿Eliminar {name} x{amount}? Se restarán {amount} {key} del dinero real del actor.')
+        .replace('{name}', String(coin.name ?? ''))
+        .replace('{amount}', String(coin.amount ?? 0))
+        .replace(/{key}/g, String(coin.key ?? '').toUpperCase());
+      const answer = await DialogV2.confirm({
+        window: { title: t('DeleteTitle', 'Eliminar pila de monedas') },
+        content: `<p>${escapeHtml(content)}</p>`
+      });
+      if (!answer) return false;
+    }
+
+    const currency = readActorCurrency(this.actor);
+    const next = currencyAfterRemovingStack(currency, coin.key, coin.amount);
+    if (next[coin.key] === currency[coin.key]) return false;
+    try {
+      await this.actor.update({ 'system.currency': next });
+    } catch (e) {
+      warn('Could not update actor currency', e);
+      ui.notifications?.warn?.(t('DeleteFailed', 'No se pudieron eliminar las monedas.'));
+      playInventorySound('invalid');
+      return false;
+    }
+    playInventorySound('place');
+    ui.notifications?.info?.(t('Deleted', 'Eliminadas {name} x{amount}.')
+      .replace('{name}', String(coin.name ?? ''))
+      .replace('{amount}', String(coin.amount ?? 0)));
+    this.render(true);
+    return true;
+  }
+
+  _showCoinInfo() {
+    const cfg = this._coinConfig();
+    const currency = readActorCurrency(this.actor);
+    const rows = coinSummary(cfg, currency);
+    const t = (key: string, fallback: string) => this._localize(`ARPGINV.Coins.${key}`, fallback);
+    const totalCount = coinTotalCount(currency);
+    const totalGp = coinTotalGp(currency).toFixed(2);
+    const plain = [
+      `${t('InfoTotal', 'Total')}: ${totalCount}`,
+      `${t('InfoTotalValue', 'Valor total')}: ${totalGp} ${t('InfoGp', 'gp')}`,
+      ...rows.map((row) => `${row.name}: ${row.total} (${row.stacks}×${row.stackMax})`)
+    ].join(' · ');
+
+    const DialogV2 = (foundry as any)?.applications?.api?.DialogV2;
+    if (!DialogV2) {
+      ui.notifications?.info?.(plain);
+      return;
+    }
+    const tableRows = rows.map((row) => `
+      <tr>
+        <td><img src="${escapeHtml(row.img)}" alt="" class="arpginv-coin-info__img"></td>
+        <td>${escapeHtml(row.name)}${row.enabled ? '' : ` <small>(${escapeHtml(t('InfoDisabled', 'desactivada'))})</small>`}</td>
+        <td class="arpginv-coin-info__num">${row.total}</td>
+        <td class="arpginv-coin-info__num">${row.stacks}</td>
+        <td class="arpginv-coin-info__num">${row.stackMax}</td>
+      </tr>`).join('');
+    const content = `
+      <div class="arpginv-coin-info">
+        <div class="arpginv-coin-info__totals">
+          <span>${escapeHtml(t('InfoTotal', 'Total'))}: <strong>${totalCount}</strong></span>
+          <span>${escapeHtml(t('InfoTotalValue', 'Valor total'))}: <strong>${totalGp}</strong> ${escapeHtml(t('InfoGp', 'gp'))}</span>
+        </div>
+        <table class="arpginv-coin-info__table">
+          <thead><tr>
+            <th></th>
+            <th>${escapeHtml(t('InfoDenomination', 'Moneda'))}</th>
+            <th>${escapeHtml(t('InfoAmount', 'Cantidad'))}</th>
+            <th>${escapeHtml(t('InfoStacks', 'Pilas'))}</th>
+            <th>${escapeHtml(t('InfoMaxPerStack', 'Máx. por pila'))}</th>
+          </tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>`;
+    new DialogV2({
+      window: { title: t('InfoTitle', 'Información de monedas') },
+      content,
+      buttons: [{ action: 'close', label: t('InfoClose', 'Cerrar'), default: true }]
+    }).render(true);
   }
 
   async _deleteContextItem(itemId?: string) {
@@ -1496,25 +1711,40 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       for (const coin of this._coinTokens()) {
         const p = zone.placements?.[coin.id];
         if (!p) continue;
+        const rotated = p.rotated === true;
         const el = document.createElement('div');
-        el.className = 'arpginv-item arpginv-item--coin rarity-common';
+        el.className = `arpginv-item arpginv-item--coin rarity-common${rotated ? ' arpginv-item--coin-rotated' : ''}`;
         el.draggable = this.editable;
         el.dataset.itemId = coin.id;
+        el.dataset.coinKey = coin.key;
         el.style.gridColumn = `${p.x + 1} / span ${p.w}`;
         el.style.gridRow = `${p.y + 1} / span ${p.h}`;
         el.tabIndex = 0;
         el.setAttribute('role', 'button');
-        el.setAttribute('aria-label', `${coin.name}: ${coin.amount}`);
+        el.setAttribute('aria-label', `${coin.name}: ${coin.amount}${rotated ? ' · ' + this._localize('ARPGINV.App.ContextRotate', 'Rotar') : ''}`);
         const img = document.createElement('img');
+        img.className = `arpginv-item__img${rotated ? ' arpginv-item__img--rotated' : ''}`;
         img.src = coin.img;
+        img.alt = coin.name;
         img.draggable = false;
         img.style.pointerEvents = 'none';
+        if (rotated) {
+          img.style.setProperty('--arpginv-rotate-width', `${coin.grid.w * CELL_SIZE}px`);
+          img.style.setProperty('--arpginv-rotate-height', `${coin.grid.h * CELL_SIZE}px`);
+        }
         (img as any).onerror = () => { img.src = 'icons/svg/coins.svg'; };
         el.appendChild(img);
         const qty = document.createElement('span');
         qty.className = 'arpginv-item__stack';
         qty.textContent = `x${coin.amount}`;
         el.appendChild(qty);
+        if (rotated) {
+          const mark = document.createElement('span');
+          mark.className = 'arpginv-item__rotate-mark';
+          mark.setAttribute('aria-hidden', 'true');
+          mark.textContent = '⟳';
+          el.appendChild(mark);
+        }
         const source = { kind: 'main', zoneId: 'main' };
         el.addEventListener('dragstart', (ev) => this._beginDrag(ev, coin.id, source));
         grid.appendChild(el);
@@ -1553,9 +1783,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         this._clearDropHighlight(grid);
         return;
       }
-      const gridDims = this._isCoinId(this.dragItemId)
-        ? { w: (item as any).grid.w, h: (item as any).grid.h, rotatable: false }
-        : this._effectiveGrid(item, this.dragRotated);
+      const gridDims = this._effectiveGrid(item, this.dragRotated);
       const baseGrid = this._isCoinId(this.dragItemId)
         ? (item as any).grid
         : getItemGrid(item);
@@ -1567,7 +1795,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         id: this.dragItemId,
         grid: baseGrid,
         stack: this._isCoinId(this.dragItemId) ? (item as any).stack : this._zoneStack(item, zone),
-        stackKey: this._isCoinId(this.dragItemId) ? `coin:${(item as any).key}` : item.name
+        stackKey: this._isCoinId(this.dragItemId)
+          ? `coin:${(item as any).key}:${(item as any).index ?? 0}`
+          : item.name
       };
       const placed = placeOrStack(working, token, cell.x, cell.y, this.dragRotated);
       const swap = placed ? null : this._bagSwap(
@@ -1943,7 +2173,16 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
     const coins = document.createElement('div');
     coins.className = 'arpginv-coins';
-    coins.title = this._localize('ARPGINV.Coins.Title', 'Coins');
+    coins.title = this._localize('ARPGINV.Coins.InfoHint', 'Clic para ver la información general de las monedas');
+    coins.setAttribute('role', 'button');
+    coins.tabIndex = 0;
+    coins.setAttribute('aria-label', this._localize('ARPGINV.Coins.InfoTitle', 'Información de monedas'));
+    coins.addEventListener('click', () => this._showCoinInfo());
+    coins.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      this._showCoinInfo();
+    });
     const currency = readActorCurrency(this.actor);
     const cfg = this._coinConfig();
     for (const key of COIN_KEYS) {
@@ -1964,6 +2203,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       chip.append(img, val);
       coins.appendChild(chip);
     }
+    const infoIcon = document.createElement('span');
+    infoIcon.className = 'arpginv-coins__info';
+    infoIcon.setAttribute('aria-hidden', 'true');
+    infoIcon.textContent = 'ⓘ';
+    coins.appendChild(infoIcon);
     info.appendChild(coins);
 
     const grid = this._buildGridElement(zone, inv, this.activeZone, true);
@@ -2025,9 +2269,14 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       if (loc?.kind === 'main' || loc?.kind === 'container') {
         const zone = getInventoryZone(inv, String(loc.zoneId ?? 'main'));
         const p = zone?.placements?.[itemId];
-        const item = this.actor?.items?.get?.(itemId);
-        if (p && item && getItemGrid(item).rotatable) {
-          this.dragRotated = p.rotated === true;
+        if (p) {
+          if (this._isCoinId(itemId)) {
+            const coin = this._coinTokens().find((c: any) => c.id === itemId);
+            if (coin?.grid?.rotatable) this.dragRotated = p.rotated === true;
+          } else {
+            const item = this.actor?.items?.get?.(itemId);
+            if (item && getItemGrid(item).rotatable) this.dragRotated = p.rotated === true;
+          }
         }
       }
     } catch (_e) {}
@@ -2148,8 +2397,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       }
       const isRotate = ev.code === 'KeyR' || ev.key === 'r' || ev.key === 'R';
       if (!isRotate) return;
-      const item = this.actor?.items?.get?.(this.dragItemId);
-      if (!item || !getItemGrid(item).rotatable) return;
+      const coin = this._isCoinId(this.dragItemId)
+        ? this._coinTokens().find((c: any) => c.id === this.dragItemId)
+        : null;
+      const item = coin ? null : this.actor?.items?.get?.(this.dragItemId);
+      const rotatable = coin?.grid?.rotatable === true || (!!item && getItemGrid(item).rotatable);
+      if (!rotatable) return;
       ev.preventDefault();
       ev.stopPropagation();
       this.dragRotated = !this.dragRotated;
@@ -2276,17 +2529,22 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const zone = getInventoryZone(inv, 'main');
       const coin = this._coinTokens().find((c: any) => c.id === sourceId);
       if (!zone || !coin) return false;
+      const rotated = this.dragRotated && coin.grid.rotatable === true;
       const state = this._buildMainEngineState(zone);
       const working = zone.placements[sourceId] ? removeItem(state, sourceId) : state;
-      if (!canPlace(working, coin.grid, x, y, false)) {
+      if (!canPlace(working, coin.grid, x, y, rotated)) {
         ui.notifications?.warn('No hay espacio para esta moneda aquí.');
         playInventorySound('invalid');
         return false;
       }
-      const placed = placeItem(working, { id: coin.id, grid: coin.grid, stack: coin.stack, stackKey: `coin:${coin.key}` }, x, y, false);
+      const placed = placeItem(working, {
+        id: coin.id,
+        grid: coin.grid,
+        stack: coin.stack,
+        stackKey: `coin:${coin.key}:${coin.index ?? 0}`
+      }, x, y, rotated);
       if (!placed) return false;
       zone.placements = { ...(zone.placements ?? {}), ...placed.placements };
-      zone.placements[sourceId] = { x, y, w: coin.grid.w, h: coin.grid.h, rotated: false, stackKey: `coin:${coin.key}`, stack: coin.stack };
       if (!(await this._saveInventory(inv))) { this._endDrag(); return false; }
       playInventorySound('place');
       this._endDrag();
@@ -2471,11 +2729,22 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         const zone = getInventoryZone(inv, 'main');
         if (!zone) return false;
         const original = zone.placements?.[itemId] ?? null;
-        delete zone.placements[itemId];
+        const rotated = original?.rotated === true;
         const state = this._buildMainEngineState(zone);
-        const spot = findFirstAvailable(state, coin.grid, false);
+        const working = state.placements?.[itemId] ? removeItem(state, itemId) : state;
+        const spot = findFirstAvailable(working, coin.grid, rotated)
+          ?? (rotated ? findFirstAvailable(working, coin.grid, false) : null);
         if (!spot) { if (original) zone.placements[itemId] = original; ui.notifications?.warn('No free space in this container'); playInventorySound('invalid'); return false; }
-        zone.placements[itemId] = { x: spot.x, y: spot.y, w: coin.grid.w, h: coin.grid.h, rotated: false, stackKey: `coin:${coin.key}`, stack: coin.stack };
+        const useRotation = rotated && canPlace(working, coin.grid, spot.x, spot.y, rotated);
+        const placed = placeItem(working, {
+          id: coin.id,
+          grid: coin.grid,
+          stack: coin.stack,
+          stackKey: `coin:${coin.key}:${coin.index ?? 0}`
+        }, spot.x, spot.y, useRotation);
+        if (!placed) { if (original) zone.placements[itemId] = original; ui.notifications?.warn('No free space in this container'); playInventorySound('invalid'); return false; }
+        delete zone.placements[itemId];
+        zone.placements = { ...(zone.placements ?? {}), ...placed.placements };
         if (!(await this._saveInventory(inv))) return false;
         playInventorySound('place');
         this._endDrag();

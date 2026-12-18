@@ -18,10 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cross-window drag & drop no longer depends on the `drop` event landing on the trash window: a dragend fallback based on the final pointer position resolves the destination (trash, grid cell, equipment slot or container tab) and prevents double moves.
 - The shared inventory grid builder now powers the trash grid, so placement, stacking, validation, rotation preview and drop-id resolution are identical in both windows.
 
-## [Unreleased]
+## [0.11.7] - 2026-12-18
 
 ### Added
-- (next milestone in progress)
+- Las pilas virtuales de monedas ya pueden rotarse desde el menú contextual (o con `R` mientras se arrastran). La rotación se guarda en `placement.rotated` con su huella `WxH` intercambiada, igual que un objeto real, y se conserva al recalcular o validar el grid.
+- El menú contextual de cada pila de monedas incluye **información**, **rotar** y **eliminar**. Eliminar una pila resta su cantidad real de `actor.system.currency` (con confirmación) y nunca crea Items falsos.
+- Nuevo popup de **información general de monedas**, accesible desde el contador de la derecha de `Cells/Weight` y desde el menú de cualquier pila: muestra total de monedas, valor total en gp y desglose por moneda (cantidad, pilas y máximo por pila). El contador es ahora enfocable por teclado (`Enter`/`Espacio`).
+- Tooltip de las pilas de monedas con nombre, cantidad, total de la moneda, número de pilas, tamaño y pista del menú contextual.
+
+### Changed
+- Los IDs virtuales de moneda incluyen el índice de la pila en las claves de apilamiento, para que el arrastre no mezcle pilas distintas cuyo respaldo real es `system.currency`.
+- La validación de aumentos de moneda (`currencyFits`) respeta la rotación guardada y prueba primero la orientación actual antes de recolocar automáticamente.
+
+### Fixed
+- La eliminación de monedas ya no deja colocaciones huérfanas: al cambiar `system.currency`, el render deriva y limpia los tokens activos desde la cantidad real del actor.
+- Las imágenes de monedas rotadas mantienen la misma escala que su huella original y muestran una marca `⟳` visible en temas claros y oscuros.
 
 ## [0.11.6] - 2026-12-18
 
