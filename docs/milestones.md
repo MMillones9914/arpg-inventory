@@ -190,3 +190,15 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] El botón muestra únicamente el icono SVG y al pulsarlo se equipa ese item real.
 - [x] Las armas normales siguen alternando entre I y II desde `system.equipped`.
 - [x] Tests de detección, reserva, SVG inline y sincronización.
+
+## M10 — Persistencia del item desarmado (0.11.6) ✅
+**Objetivo:** el item colocado en el set III debe permanecer ahí aunque se cambie a otro set.
+
+### Entregables
+- [x] El ID guardado en `weaponSets.sets.III.mainhand` es autoritativo: no se reemplaza por otra detección por nombre en cada lectura.
+- [x] Al cambiar a I/II, el item se desequipa pero sigue reservado en III y fuera del grid.
+- [x] Regresión cubierta con dos items cuyos nombres coinciden.
+
+### Criterios de aceptación
+- [x] Colocar un item en III y cambiar de set no lo devuelve al inventario.
+- [x] Al volver a III se vuelve a equipar el mismo documento elegido.

@@ -66,14 +66,23 @@ export function equippedWeaponHands(actor: any, preferred: EquippedHands = { mai
 
 /**
  * Put the actor's real unarmed-strike Item into set III and make sure it is
- * never also reserved in sets I/II. Returns true when the loadouts changed.
+ * never also reserved in sets I/II. A document already saved in set III wins
+ * over name detection, so the user's chosen item never gets swapped out.
+ * Returns true when the loadouts changed.
  */
 export function syncUnarmedSet(actor: any, inv: any): boolean {
   if (!inv) return false;
   inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
-  const unarmed = findUnarmedStrikeItem(actor);
-  const id = unarmed ? String(unarmed.id) : null;
   const set = inv.weaponSets.sets[UNARMED_SET_ID];
+  const storedId = String(set.mainhand ?? '');
+  const storedItem = storedId ? actor?.items?.get?.(storedId) : null;
+  // Once the user has chosen the item for set III, that exact document is the
+  // source of truth. Re-detecting by name on every read could replace it with
+  // another similarly named item and drop the chosen one into the grid.
+  const unarmed = storedItem && isInventoryItem(storedItem)
+    ? storedItem
+    : findUnarmedStrikeItem(actor);
+  const id = unarmed ? String(unarmed.id) : null;
   let changed = false;
   if (String(set.mainhand ?? '') !== (id ?? '')) {
     set.mainhand = id;

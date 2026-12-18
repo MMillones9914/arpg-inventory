@@ -95,6 +95,18 @@ describe('weapon sets from dnd5e equipped state', () => {
     expect(inv.weaponSets.sets.I.mainhand).toBeNull();
   });
 
+  it('keeps the item already saved in set III instead of re-detecting another', () => {
+    const other = unarmed('other-fist');
+    const chosen = unarmed('chosen-fist');
+    const inv = inventoryWith({
+      I: { mainhand: null, offhand: null },
+      II: { mainhand: null, offhand: null },
+      III: { mainhand: 'chosen-fist', offhand: null }
+    }, 'III');
+    expect(syncUnarmedSet(actorWith([other, chosen]), inv)).toBe(false);
+    expect(inv.weaponSets.sets.III.mainhand).toBe('chosen-fist');
+  });
+
   it('does not treat a real unarmed strike item as a set I/II weapon', () => {
     expect(equippedWeaponHands(actorWith([unarmed()]))).toEqual({ mainhand: null, offhand: null });
     const inv = inventoryWith({

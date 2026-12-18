@@ -153,6 +153,8 @@ Un item está en **una sola zona**; `removeItemFromInventory` lo saca de todas a
 
 Permisos: el GM edita cualquier actor; un jugador solo edita los actores que posee; los observadores abren el panel en solo lectura. Toda escritura usa `setActorInventory`, que verifica la revisión actual, incrementa `revision` y guarda `updatedBy`/`updatedAt`. Si otra cliente ganó la carrera, se descarta el guardado, se avisa y se recarga la versión ganadora; los hooks de flag remoto refrescan los paneles abiertos.
 
+`syncUnarmedSet()` no reemplaza el Item ya guardado en `III.mainhand`: una vez que el usuario elige ese documento, su ID es la fuente de verdad y la detección por nombre solo se usa si el set está vacío o el Item desapareció. Por eso, al cambiar a I/II el ataque desarmado se desequipa pero sigue reservado en III y nunca vuelve al grid.
+
 Rendimiento: `_renderHTML()` trata la lectura del inventario como operación de solo lectura y solo escribe el flag cuando `_autoPlaceAll()` o el paso de monedas cambian realmente `placements`. `refreshInventoryForActor()` y `notifyRemoteInventoryUpdate()` agrupan varios hooks del mismo tick en un solo `render()` mediante `queueMicrotask()`. Los manejadores de drag/atajos reutilizan el `inv` ya leído en vez de llamar otra vez a `getActorInventory()`/`_zoneDefs()`, y `_buildMainEngineState()` calcula los tokens de monedas una sola vez.
 
 ---
@@ -212,4 +214,4 @@ Ver `docs/api.md` para detalles y ejemplos.
 
 ---
 
-_Última actualización: 0.11.5 (tercer set con Item real de ataque desarmado del inventario del actor, botón solo con SVG inline, menos escrituras en render y refreshes de hooks coalescionados; sincronización automática de I/II desde `system.equipped`, monedas ajustadas y capacidad exacta)._
+_Última actualización: 0.11.6 (el Item elegido para el set III queda fijado y sobrevive a cambios de set sin caer al inventario; tercer set con Item real, botón solo con SVG inline, menos escrituras en render y refreshes coalescionados)._

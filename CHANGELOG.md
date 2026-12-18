@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.11.6] - 2026-12-18
+
+### Fixed
+- El objeto elegido para el set III ya no se sustituye por otro nombre similar en cada lectura: el ID guardado en el set es la fuente de verdad. Al cambiar a otro set, el ataque desarmado se desequipa pero permanece reservado en el tercer set y nunca cae al grid.
+
 ## [0.11.5] - 2026-12-17
 
 ### Changed
