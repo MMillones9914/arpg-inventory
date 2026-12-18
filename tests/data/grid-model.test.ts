@@ -13,7 +13,6 @@ import {
   zoneUsedCells,
   EQUIPMENT_SLOTS,
   WEAPON_SET_IDS,
-  UNARMED_ITEM_ID,
   MAX_ITEM_DIMENSION,
   normalizeItemGrid,
   normalizeWeaponSets,
@@ -44,7 +43,7 @@ describe('grid-model', () => {
       sets: {
         I: { mainhand: null, offhand: null },
         II: { mainhand: null, offhand: null },
-        III: { mainhand: UNARMED_ITEM_ID, offhand: null }
+        III: { mainhand: null, offhand: null }
       }
     });
     expect(inv.containers).toHaveLength(2);
@@ -70,7 +69,7 @@ describe('grid-model', () => {
     expect(inv.weaponSets.active).toBe('I');
     expect(inv.weaponSets.sets.I).toEqual({ mainhand: 'sword', offhand: 'dagger' });
     expect(inv.weaponSets.sets.II).toEqual({ mainhand: null, offhand: null });
-    expect(inv.weaponSets.sets.III).toEqual({ mainhand: UNARMED_ITEM_ID, offhand: null });
+    expect(inv.weaponSets.sets.III).toEqual({ mainhand: null, offhand: null });
   });
 
   it('normalizes loadouts and stores a two-handed weapon once', () => {
@@ -79,14 +78,35 @@ describe('grid-model', () => {
     expect(sets.active).toBe('I');
     expect(sets.sets.I).toEqual({ mainhand: null, offhand: null });
     expect(sets.sets.II).toEqual({ mainhand: 'staff', offhand: null });
-    expect(sets.sets.III).toEqual({ mainhand: UNARMED_ITEM_ID, offhand: null });
-    const unarmed = normalizeWeaponSets({ active: 'III', sets: { III: { mainhand: 'real-weapon' } } });
-    expect(unarmed.active).toBe('III');
-    expect(unarmed.sets.III).toEqual({ mainhand: UNARMED_ITEM_ID, offhand: null });
+    expect(sets.sets.III).toEqual({ mainhand: null, offhand: null });
+    const saved = normalizeWeaponSets({ active: 'III', sets: { III: { mainhand: 'unarmed-item' } } });
+    expect(saved.active).toBe('III');
+    expect(saved.sets.III).toEqual({ mainhand: 'unarmed-item', offhand: null });
     expect(captureWeaponSet({ mainhand: 'staff', offhand: 'staff' }))
       .toEqual({ mainhand: 'staff', offhand: null });
     expect(captureWeaponSet({ mainhand: 'sword', offhand: 'shield' }))
       .toEqual({ mainhand: 'sword', offhand: 'shield' });
+  });
+
+  it('keeps set III from newer saves and migrates only legacy v4 data', () => {
+    const raw = {
+      version: 6,
+      equipment: {},
+      placements: {},
+      containers: [],
+      weaponSets: {
+        active: 'III',
+        sets: {
+          I: { mainhand: null, offhand: null },
+          II: { mainhand: null, offhand: null },
+          III: { mainhand: 'unarmed-item', offhand: null }
+        }
+      }
+    };
+    const inv = migrateInventory(raw);
+    expect(inv.weaponSets.active).toBe('III');
+    expect(inv.weaponSets.sets.III).toEqual({ mainhand: 'unarmed-item', offhand: null });
+    expect(inv.placements['unarmed-item']).toBeUndefined();
   });
 
   it('returns weapons stored in old set III to main placements on migrate', () => {
@@ -107,7 +127,7 @@ describe('grid-model', () => {
     const inv = migrateInventory(raw);
     expect(inv.version).toBe(6);
     expect(inv.weaponSets.active).toBe('I');
-    expect(inv.weaponSets.sets.III).toEqual({ mainhand: UNARMED_ITEM_ID, offhand: null });
+    expect(inv.weaponSets.sets.III).toEqual({ mainhand: null, offhand: null });
     expect(inv.placements.b).toBeNull();
     expect(inv.placements.c).toBeNull();
     expect(inv.placements.a).toBeUndefined();
@@ -139,7 +159,7 @@ describe('grid-model', () => {
     expect(inv.weaponSets.active).toBe('II');
     expect(inv.weaponSets.sets.I).toEqual({ mainhand: null, offhand: 'a' });
     expect(inv.weaponSets.sets.II).toEqual({ mainhand: 'b', offhand: null });
-    expect(inv.weaponSets.sets.III).toEqual({ mainhand: UNARMED_ITEM_ID, offhand: null });
+    expect(inv.weaponSets.sets.III).toEqual({ mainhand: null, offhand: null });
     expect(inv.containers[0].placements.stale).toBeUndefined();
   });
 

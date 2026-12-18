@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { UNARMED_ITEM_ID, createEmptyInventory, normalizeWeaponSets } from '../../src/data/grid-model';
-import { equippedWeaponHands, syncWeaponSetsFromEquipment } from '../../src/data/weapon-sets';
+import { createEmptyInventory, normalizeWeaponSets } from '../../src/data/grid-model';
+import { equippedWeaponHands, syncUnarmedSet, syncWeaponSetsFromEquipment } from '../../src/data/weapon-sets';
 
 function weapon(id: string, props: string[] = []) {
   return {
@@ -8,6 +8,16 @@ function weapon(id: string, props: string[] = []) {
     name: id,
     type: 'weapon',
     system: { equipped: true, properties: new Set(props) },
+    getFlag: () => null
+  };
+}
+
+function unarmed(id = 'unarmed-item') {
+  return {
+    id,
+    name: 'Unarmed Strike',
+    type: 'weapon',
+    system: { equipped: true },
     getFlag: () => null
   };
 }
@@ -74,24 +84,39 @@ describe('weapon sets from dnd5e equipped state', () => {
     expect(inv.weaponSets.sets.II.mainhand).toBeNull();
   });
 
-  it('never stores a real weapon in the unarmed set', () => {
+  it('puts the actor\'s real unarmed-strike item in set III only', () => {
+    const inv = inventoryWith({
+      I: { mainhand: 'unarmed-item', offhand: null },
+      II: { mainhand: null, offhand: null },
+      III: { mainhand: null, offhand: null }
+    });
+    expect(syncUnarmedSet(actorWith([unarmed()]), inv)).toBe(true);
+    expect(inv.weaponSets.sets.III).toEqual({ mainhand: 'unarmed-item', offhand: null });
+    expect(inv.weaponSets.sets.I.mainhand).toBeNull();
+  });
+
+  it('does not treat a real unarmed strike item as a set I/II weapon', () => {
+    expect(equippedWeaponHands(actorWith([unarmed()]))).toEqual({ mainhand: null, offhand: null });
     const inv = inventoryWith({
       I: { mainhand: null, offhand: null },
       II: { mainhand: null, offhand: null },
       III: { mainhand: null, offhand: null }
     }, 'III');
-    syncWeaponSetsFromEquipment(actorWith([weapon('a')]), inv);
-    expect(inv.weaponSets.active).toBe('I');
-    expect(inv.weaponSets.sets.I.mainhand).toBe('a');
-    expect(inv.weaponSets.sets.III).toEqual({ mainhand: UNARMED_ITEM_ID, offhand: null });
+    syncWeaponSetsFromEquipment(actorWith([unarmed()]), inv);
+    expect(inv.weaponSets.active).toBe('III');
+    expect(inv.weaponSets.sets.III.mainhand).toBe('unarmed-item');
   });
 
-  it('does not treat a real unarmed strike item as a set I/II weapon', () => {
-    const unarmed = {
-      id: 'unarmed-item', name: 'Unarmed Strike', type: 'weapon',
-      system: { equipped: true }, getFlag: () => null
-    };
-    expect(equippedWeaponHands(actorWith([unarmed]))).toEqual({ mainhand: null, offhand: null });
+  it('switches away from set III when a normal weapon is equipped', () => {
+    const inv = inventoryWith({
+      I: { mainhand: null, offhand: null },
+      II: { mainhand: null, offhand: null },
+      III: { mainhand: 'unarmed-item', offhand: null }
+    }, 'III');
+    syncWeaponSetsFromEquipment(actorWith([unarmed(), weapon('a')]), inv);
+    expect(inv.weaponSets.active).toBe('I');
+    expect(inv.weaponSets.sets.I.mainhand).toBe('a');
+    expect(inv.weaponSets.sets.III).toEqual({ mainhand: 'unarmed-item', offhand: null });
   });
 
   it('keeps saved loadouts when nothing is equipped', () => {

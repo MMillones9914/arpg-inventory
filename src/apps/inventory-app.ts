@@ -1,8 +1,6 @@
 import { MODULE_ID } from '../constants';
 import {
   EQUIPMENT_SLOTS,
-  UNARMED_ICON,
-  UNARMED_ITEM_ID,
   UNARMED_SET_ID,
   WEAPON_SET_IDS,
   captureWeaponSet,
@@ -46,7 +44,7 @@ import {
 import { containerPlaceholder, slotPlaceholder, zonePlaceholder } from '../data/placeholders';
 import { isContainerItem } from '../data/containers';
 import { isInventoryItem } from '../data/inventory-items';
-import { isUnarmedVirtualId, unarmedItem } from '../data/unarmed';
+import { UNARMED_FIST_SVG, isUnarmedStrikeItem } from '../data/unarmed';
 import { COIN_KEYS, coinGridForAmount, coinImgForAmount, coinKeyFromVirtualId, coinVirtualId, getActorCurrencyAmount, isCoinVirtualId, normalizeCoinConfig, readActorCurrency, splitCoinStacks, type CoinConfigMap, type CoinKey } from '../data/coins';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
 import { playInventorySound } from '../utils/sound';
@@ -306,7 +304,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   async _toggleTwoHanded(itemId: string) {
     if (!this.editable) return false;
     const item = this.actor?.items?.get?.(itemId);
-    if (!item || weaponHands(item) !== 'versatile') return false;
+    if (!item || weaponHands(item) !== 'versatile' || isUnarmedStrikeItem(item)) return false;
     const inv = getActorInventory(this.actor);
     const isMain = String(inv.equipment?.mainhand ?? '') === String(itemId);
     const isOff = String(inv.equipment?.offhand ?? '') === String(itemId);
@@ -317,7 +315,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const slots = next ? ['mainhand', 'offhand'] : ['mainhand'];
     const displaced = this._assignEquipmentSlots(inv, itemId, slots);
     inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
-    inv.weaponSets.sets[inv.weaponSets.active] = captureWeaponSet(inv.equipment);
+    if (inv.weaponSets.active !== UNARMED_SET_ID) {
+      inv.weaponSets.sets[inv.weaponSets.active] = captureWeaponSet(inv.equipment);
+    }
     // Displaced items (e.g. shield when going two-handed) go back to main bag.
     for (const id of displaced) {
       const displacedItem = this.actor?.items?.get?.(id);
@@ -358,8 +358,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!inv) return null;
     inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
     const active = inv.weaponSets.active;
-    // Set III is the virtual unarmed strike: it must never be overwritten by
-    // the (empty) dnd5e equipment slots.
+    // Set III is maintained by syncUnarmedSet from the real item, never from
+    // the (normally empty) dnd5e equipment slots.
     if (active !== UNARMED_SET_ID) inv.weaponSets.sets[active] = captureWeaponSet(inv.equipment);
     return inv.weaponSets;
   }
@@ -377,6 +377,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!inv) return false;
     const sets = this._rememberWeaponSet(inv);
     if (!sets || sets.active === targetId) return false;
+    if (targetId === UNARMED_SET_ID && !sets.sets[UNARMED_SET_ID]?.mainhand) {
+      ui.notifications?.warn(this._localize('ARPGINV.App.NoUnarmedItem', 'No se encontró un objeto "Unarmed Strike" en el inventario.'));
+      return false;
+    }
     const previous = sets.active;
     const target = { ...sets.sets[targetId] };
     if (target.offhand && target.offhand === target.mainhand) target.offhand = null;
@@ -405,7 +409,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // Equip target weapons in their saved hands.
     for (const slot of ['mainhand', 'offhand'] as const) {
       const id = target[slot] ? String(target[slot]) : null;
-      if (!id || isUnarmedVirtualId(id)) continue; // set III has no real document
+      if (!id) continue;
       const item = this.actor?.items?.get?.(id);
       if (!item) continue;
       removeItemFromInventory(inv, id);
@@ -518,7 +522,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   /** Tooltip for a loadout button: its label plus the weapons it holds. */
   _weaponSetTitle(setId: WeaponSetId, hands: any) {
     const label = this._localize(`ARPGINV.App.WeaponSet${setId}`, `Set de armas ${setId}`);
-    if (setId === UNARMED_SET_ID) return label;
+    if (setId === UNARMED_SET_ID) {
+      const item = hands?.mainhand ? this.actor?.items?.get?.(String(hands.mainhand)) : null;
+      return item?.name ? `${label}: ${item.name}` : label;
+    }
     const names = [hands?.mainhand, hands?.offhand]
       .filter((id: any): id is string => typeof id === 'string' && !!id)
       .map((id: string) => this.actor?.items?.get?.(id)?.name)
@@ -532,9 +539,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const panel = root?.querySelector('.arpginv-weapon-info') as HTMLElement | null;
     if (!panel) return;
     const slotId = this.weaponInfoSlot;
-    const unarmed = inv?.weaponSets?.active === UNARMED_SET_ID && slotId === 'mainhand';
     const itemId = inv?.equipment?.[slotId];
-    const item = unarmed ? unarmedItem(this.actor) : (itemId ? this.actor?.items?.get?.(itemId) : null);
+    const item = itemId ? this.actor?.items?.get?.(itemId) : null;
     root?.querySelectorAll('.arpginv-weapon-bar .arpginv-slot[data-slot]')
       .forEach((el) => (el as HTMLElement).classList.toggle(
         'arpginv-weapon-slot--active',
@@ -739,6 +745,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   _buildMainEngineState(inv: any) {
     let state = createGridState(inv.capacity.cols, inv.capacity.rows, inv.capacity?.spaces);
+    const coins = this._coinTokens();
     for (const itemId of Object.keys(inv.placements ?? {})) {
       if (this._isCoinId(itemId)) continue;
       const p = this._normalizePlacement(itemId, inv);
@@ -750,7 +757,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       if (placed) { state = placed; state.placements[itemId].rotated = p.rotated === true; }
       else inv.placements[itemId] = null;
     }
-    for (const coin of this._coinTokens()) {
+    for (const coin of coins) {
       const p = this._normalizeCoinPlacement(coin.id, inv, coin);
       const token = { id: coin.id, grid: coin.grid, stack: coin.stack, stackKey: `coin:${coin.key}:${coin.index ?? 0}` };
       let placed: any = null;
@@ -767,7 +774,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         inv.placements[coin.id] = null;
       }
     }
-    const active = new Set(this._coinTokens().map((c: any) => c.id));
+    const active = new Set(coins.map((c: any) => c.id));
     for (const id of Object.keys(inv.placements ?? {})) {
       if (this._isCoinId(id) && !active.has(id)) delete inv.placements[id];
     }
@@ -1370,8 +1377,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     return newItem;
   }
 
-  _switchZone(zoneId: string) {
-    const def = this._zoneDefs().find((zone) => zone.id === zoneId);
+  _switchZone(zoneId: string, inv?: any) {
+    const def = this._zoneDefs(inv ?? getActorInventory(this.actor)).find((zone) => zone.id === zoneId);
     if (!def) return;
     if (!def.available) {
       this._warnUnavailableContainer(def);
@@ -1410,10 +1417,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         return;
       }
       if (/^Digit[123]$/.test(ev.code)) {
-        const zone = this._zoneDefs()[Number(ev.code.slice(-1)) - 1];
+        const inv = getActorInventory(this.actor);
+        const zone = this._zoneDefs(inv)[Number(ev.code.slice(-1)) - 1];
         if (zone) {
           ev.preventDefault();
-          this._switchZone(zone.id);
+          this._switchZone(zone.id, inv);
         }
         return;
       }
@@ -1638,10 +1646,23 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     // just dropped in (the drop already persisted them). The old v0.10.35/36
     // migration has already run in v0.10.37 and must never touch live trash.
 
+    const beforeAutoPlace = JSON.stringify([
+      inv.placements,
+      (inv.containers ?? []).map((c: any) => c.placements),
+      inv.trash?.placements
+    ]);
     await this._autoPlaceAll(inv);
     // Ensure coins are placed in main grid (virtual items).
     this._buildMainEngineState(inv);
-    await setActorInventory(this.actor, inv);
+    // A render is read-only most of the time. Only write the flag when the
+    // auto-placement or coin pass actually changed something: one document
+    // update per render was the main source of the UI feeling slow.
+    const afterAutoPlace = JSON.stringify([
+      inv.placements,
+      (inv.containers ?? []).map((c: any) => c.placements),
+      inv.trash?.placements
+    ]);
+    if (afterAutoPlace !== beforeAutoPlace) await setActorInventory(this.actor, inv);
 
     const zoneDefs = this._zoneDefs(inv);
     if (!zoneDefs.some((def) => def.id === this.activeZone && def.available)) this.activeZone = 'main';
@@ -1712,18 +1733,18 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       btn.type = 'button';
       btn.className = `arpginv-weapon-set${weaponSets.active === setId ? ' arpginv-weapon-set--active' : ''}`;
       btn.dataset.set = setId;
-      btn.textContent = setId;
       if (setId === UNARMED_SET_ID) {
-        const icon = document.createElement('img');
-        icon.className = 'arpginv-weapon-set__icon';
-        icon.src = UNARMED_ICON;
-        icon.alt = '';
-        icon.setAttribute('aria-hidden', 'true');
-        btn.prepend(icon);
+        // Set III shows only the fist SVG; no "III" text label.
+        btn.classList.add('arpginv-weapon-set--unarmed');
+        btn.innerHTML = UNARMED_FIST_SVG;
+      } else {
+        btn.textContent = setId;
       }
-      btn.setAttribute('aria-pressed', String(weaponSets.active === setId));
       const hands = weaponSets.active === setId ? captureWeaponSet(inv.equipment) : weaponSets.sets[setId];
-      btn.title = this._weaponSetTitle(setId, hands);
+      const title = this._weaponSetTitle(setId, hands);
+      btn.setAttribute('aria-label', title);
+      btn.setAttribute('aria-pressed', String(weaponSets.active === setId));
+      btn.title = title;
       btn.addEventListener('click', async (ev) => { ev.preventDefault(); ev.stopPropagation(); await this._selectWeaponSet(setId); });
       setBar.appendChild(btn);
     }
@@ -1741,20 +1762,17 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       slotEl.setAttribute('role', 'button');
       slotEl.setAttribute('aria-label', slot.label);
 
-      const unarmed = inv.weaponSets?.active === UNARMED_SET_ID && slot.id === 'mainhand';
       const itemId = inv.equipment[slot.id];
-      const item = unarmed ? unarmedItem(this.actor) : (itemId ? this.actor.items.get(itemId) : null);
+      const item = itemId ? this.actor.items.get(itemId) : null;
       if (item) {
-        const realItem = !isUnarmedVirtualId(item.id);
+        // Every slot now holds a real Item document, including the unarmed set.
         slotEl.classList.add('has-item', `arpginv-rarity--${rarityClass(item).replace('arpginv-rarity--', '')}`);
-        slotEl.draggable = this.editable && realItem;
-        if (realItem) slotEl.dataset.itemId = item.id;
+        slotEl.draggable = this.editable;
+        slotEl.dataset.itemId = item.id;
         slotEl.setAttribute('aria-label', itemTooltip(item, slot.label));
         appendImage(slotEl, item);
-        if (realItem) {
-          appendAttunement(slotEl, item);
-          appendStackBadge(slotEl, item);
-        }
+        appendAttunement(slotEl, item);
+        appendStackBadge(slotEl, item);
 
         // A two-handed weapon appears in both hands. The offhand copy is a
         // muted mirror: same image, greyed out, with the real weapon in main.
@@ -1795,11 +1813,9 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           }
         }
 
-        if (realItem) {
-          slotEl.addEventListener('dragstart', (ev) => {
-            this._beginDrag(ev, item.id, { kind: 'equipment', slot: slot.id });
-          });
-        }
+        slotEl.addEventListener('dragstart', (ev) => {
+          this._beginDrag(ev, item.id, { kind: 'equipment', slot: slot.id });
+        });
       } else {
         const icon = slotPlaceholder(slot.id);
         if (icon) {
@@ -2240,7 +2256,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
   async _placeDraggedInZoneNow(zoneId: string, x: number, y: number) {
     if (!this.editable) return false;
-    const def = this._zoneDefs().find((zone) => zone.id === zoneId);
+    const inv = getActorInventory(this.actor);
+    const def = this._zoneDefs(inv).find((zone) => zone.id === zoneId);
     if (!def) return false;
     if (!def.available) {
       this._warnUnavailableContainer(def);
@@ -2256,7 +2273,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         playInventorySound('invalid');
         return false;
       }
-      const inv = getActorInventory(this.actor);
       const zone = getInventoryZone(inv, 'main');
       const coin = this._coinTokens().find((c: any) => c.id === sourceId);
       if (!zone || !coin) return false;
@@ -2294,7 +2310,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       }
     }
 
-    const inv = getActorInventory(this.actor);
     const zone = getInventoryZone(inv, zoneId);
     if (!zone) return false;
 
@@ -2368,6 +2383,13 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (!draggedId || !dragged || !isInventoryItem(dragged)) return false;
     const inv = getActorInventory(this.actor);
     inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
+    // Dragging the real unarmed-strike item to a hand puts it in set III.
+    if (isUnarmedStrikeItem(dragged) && (slotId === 'mainhand' || slotId === 'offhand')) {
+      const previous = inv.weaponSets.active;
+      inv.weaponSets.active = UNARMED_SET_ID;
+      inv.weaponSets.sets[UNARMED_SET_ID] = { mainhand: draggedId, offhand: null };
+      return withInventoryBatch(() => this._applyWeaponSet(inv, previous, inv.weaponSets.sets[UNARMED_SET_ID]));
+    }
     let activeSet = inv.weaponSets.active;
     // Equipping a real weapon leaves the unarmed mode and uses set I.
     if (activeSet === UNARMED_SET_ID) {
@@ -2435,14 +2457,14 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         playInventorySound('invalid');
         return false;
       }
-      const def = this._zoneDefs().find((zone) => zone.id === zoneId);
+      const inv = getActorInventory(this.actor);
+      const def = this._zoneDefs(inv).find((zone) => zone.id === zoneId);
       if (!def) return false;
       if (!def.available) {
         this._warnUnavailableContainer(def);
         return false;
       }
 
-      const inv = getActorInventory(this.actor);
       if (this._isCoinId(itemId)) {
         const coin = this._coinTokens().find((c: any) => c.id === itemId);
         if (!coin) return false;

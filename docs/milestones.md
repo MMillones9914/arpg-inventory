@@ -174,3 +174,19 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Al pulsar III, las armas equipadas se desequipan y aparece el puño en la mano principal.
 - [x] El panel de información del arma muestra el ataque desarmado (daño base y alcance).
 - [x] Tests de normalización, migración y sincronización con el set III.
+
+## M10 — Ataque desarmado real y rendimiento (0.11.5) ✅
+**Objetivo:** el tercer set debe usar un objeto **real** del inventario del actor (no uno sintético) y la interfaz debe responder más rápido.
+
+### Entregables
+- [x] Detección del Item real del actor con nombre "Unarmed Strike"/"Ataque desarmado" o similar, sin crear ningún documento nuevo.
+- [x] Ese Item se aparta del grid/sets I-II y se reserva exclusivamente en el set III; al activarlo se equipa en la mano principal.
+- [x] Botón del set III con SVG inline del puño, sin texto "III"; nombre real disponible en tooltip/ARIA.
+- [x] Menos escrituras del flag: el render solo guarda cuando auto-placement o monedas cambian el layout.
+- [x] Refreshes de hooks coalescionados y menos lecturas repetidas de `getActorInventory` en drags y atajos.
+
+### Criterios de aceptación
+- [x] Si el actor tiene un Item "Unarmed Strike", aparece reservado en el tercer set sin duplicarse en la mochila.
+- [x] El botón muestra únicamente el icono SVG y al pulsarlo se equipa ese item real.
+- [x] Las armas normales siguen alternando entre I y II desde `system.equipped`.
+- [x] Tests de detección, reserva, SVG inline y sincronización.

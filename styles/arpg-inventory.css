@@ -400,11 +400,19 @@
 }
 
 .arpginv-weapon-set__icon {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
-  object-fit: contain;
-  border: none;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.arpginv-weapon-set--unarmed {
+  padding: 0 5px;
 }
 
 .arpginv-weapon-set:hover {

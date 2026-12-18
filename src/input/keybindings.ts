@@ -6,21 +6,35 @@ import { canViewInventory } from '../data/permissions';
 import { isInventoryBatchActive } from '../utils/inventory-batch';
 
 let appInstance: any = null;
+let refreshQueued = false;
 
 export function getInventoryAppInstance() {
   return appInstance;
 }
 
+/**
+ * Coalesce hook-driven renders. Equipping a few items fires several updateItem
+ * hooks in the same tick; rebuilding the full grid once is much cheaper.
+ */
+function queueRefresh() {
+  if (refreshQueued) return;
+  refreshQueued = true;
+  queueMicrotask(() => {
+    refreshQueued = false;
+    if (appInstance?.rendered) void appInstance.render();
+  });
+}
+
 export function refreshInventoryForActor(actor?: any) {
   if (isInventoryBatchActive()) return;
-  if (appInstance?.rendered && (!actor || appInstance.actor === actor)) appInstance.render();
+  if (appInstance?.rendered && (!actor || appInstance.actor === actor)) queueRefresh();
 }
 
 /** A remote flag write won the revision race: refresh and tell the user. */
 export function notifyRemoteInventoryUpdate(actor?: any) {
   if (!appInstance?.rendered || (actor && appInstance.actor !== actor)) return;
   ui?.notifications?.info?.('Inventory updated by another user');
-  appInstance.render();
+  queueRefresh();
 }
 
 function isTypingTarget(target: any): boolean {

@@ -23,6 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - (next milestone in progress)
 
+## [0.11.5] - 2026-12-17
+
+### Changed
+- Set III no longer invents a virtual unarmed strike. It now takes the actor's **real** Item named "Unarmed Strike"/"Ataque desarmado" (or similar) directly from its inventory, reserves it in the third set, and leaves it out of sets I/II and the grid.
+- The set III button shows only an inline SVG fist icon; the "III" text was removed and the icon inherits the UI colour. The item name remains available as the button tooltip/ARIA label.
+- Normal weapons equipped through Foundry still drive sets I/II automatically; equipping the real unarmed strike selects set III.
+
+### Performance
+- Rendering no longer writes the inventory flag on every refresh: the flag is saved only when auto-placement or coin placement actually changes the layout.
+- Hook-driven refreshes are coalesced into one render per tick, and repeated inventory reads/zone-definition rebuilds in drop and keyboard handlers were removed.
+
 ## [0.11.4] - 2026-12-17
 
 ### Added

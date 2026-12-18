@@ -62,6 +62,7 @@
       "WeaponSetI": "Weapon set I",
       "WeaponSetII": "Weapon set II",
       "WeaponSetIII": "Unarmed strike",
+      "NoUnarmedItem": "No \"Unarmed Strike\" item was found in this actor's inventory.",
       "Results": "Results",
       "CloseHelp": "Close shortcuts",
       "ContextOpen": "Open Item Sheet",

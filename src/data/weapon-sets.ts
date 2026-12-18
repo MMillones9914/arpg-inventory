@@ -4,7 +4,6 @@
 
 import { MODULE_ID } from '../constants';
 import {
-  UNARMED_ITEM_ID,
   UNARMED_SET_ID,
   WEAPON_SET_IDS,
   normalizeWeaponSets,
@@ -12,7 +11,7 @@ import {
 } from './grid-model';
 import { dnd5eItemType, isTwoHandedWeapon } from './dnd5e';
 import { isInventoryItem } from './inventory-items';
-import { isUnarmedStrikeItem } from './unarmed';
+import { findUnarmedStrikeItem, isUnarmedStrikeItem } from './unarmed';
 
 export interface EquippedHands {
   mainhand: string | null;
@@ -33,7 +32,8 @@ export function equippedWeaponHands(actor: any, preferred: EquippedHands = { mai
   const equipped = [...(actor?.items ?? [])].filter(
     (item: any) => isInventoryItem(item) && item?.system?.equipped === true
   );
-  // Unarmed strike belongs to set III only; it is never a real set I/II hand.
+  // The real unarmed-strike item belongs to set III only; it is never a
+  // set I/II hand even when Foundry reports it as equipped.
   const weapons = equipped.filter(
     (item: any) => dnd5eItemType(item).toLowerCase() === 'weapon' && !isUnarmedStrikeItem(item)
   );
@@ -65,6 +65,36 @@ export function equippedWeaponHands(actor: any, preferred: EquippedHands = { mai
 }
 
 /**
+ * Put the actor's real unarmed-strike Item into set III and make sure it is
+ * never also reserved in sets I/II. Returns true when the loadouts changed.
+ */
+export function syncUnarmedSet(actor: any, inv: any): boolean {
+  if (!inv) return false;
+  inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
+  const unarmed = findUnarmedStrikeItem(actor);
+  const id = unarmed ? String(unarmed.id) : null;
+  const set = inv.weaponSets.sets[UNARMED_SET_ID];
+  let changed = false;
+  if (String(set.mainhand ?? '') !== (id ?? '')) {
+    set.mainhand = id;
+    changed = true;
+  }
+  if (set.offhand !== null) {
+    set.offhand = null;
+    changed = true;
+  }
+  if (id) {
+    for (const setId of WEAPON_SET_IDS) {
+      if (setId === UNARMED_SET_ID) continue;
+      const other = inv.weaponSets.sets[setId];
+      if (String(other.mainhand ?? '') === id) { other.mainhand = null; changed = true; }
+      if (String(other.offhand ?? '') === id) { other.offhand = null; changed = true; }
+    }
+  }
+  return changed;
+}
+
+/**
  * Reconcile the saved I/II loadouts with the weapons that are actually
  * equipped. If the current hands match an existing set, that set becomes the
  * active one; otherwise the active set is updated in place. Equipped weapons
@@ -74,6 +104,7 @@ export function equippedWeaponHands(actor: any, preferred: EquippedHands = { mai
 export function syncWeaponSetsFromEquipment(actor: any, inv: any): boolean {
   if (!inv) return false;
   inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
+  syncUnarmedSet(actor, inv);
   const active = inv.weaponSets.active;
   const saved = inv.weaponSets.sets[active];
   const preferred: EquippedHands = {
@@ -87,7 +118,7 @@ export function syncWeaponSetsFromEquipment(actor: any, inv: any): boolean {
   if (!hands.mainhand && !hands.offhand) return false;
 
   const equippedIds = new Set<string>([hands.mainhand, hands.offhand].filter(Boolean) as string[]);
-  // Set III is virtual/unarmed-only, so real weapons can only land in I or II.
+  // Set III is reserved for the unarmed item, so normal weapons only land in I/II.
   const realSetIds = WEAPON_SET_IDS.filter((setId) => setId !== UNARMED_SET_ID);
   let target: WeaponSetId = realSetIds.includes(active) ? active : realSetIds[0];
   let bestScore = -1;
