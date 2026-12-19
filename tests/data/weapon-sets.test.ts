@@ -137,4 +137,24 @@ describe('weapon sets from dnd5e equipped state', () => {
     expect(inv.weaponSets.active).toBe('II');
     expect(inv.weaponSets.sets.II).toEqual({ mainhand: 'b', offhand: 'c' });
   });
+
+  it('unequips the unarmed strike when a normal weapon is equipped', () => {
+    const fist = unarmed();
+    const sword = weapon('a');
+    sword.system.equipped = true;
+    fist.system.equipped = true; // leftover from set III
+    const inv = inventoryWith({
+      I: { mainhand: 'a', offhand: null },
+      II: { mainhand: null, offhand: null },
+      III: { mainhand: 'unarmed-item', offhand: null }
+    }, 'III');
+
+    const changed = syncWeaponSetsFromEquipment(actorWith([fist, sword]), inv);
+
+    expect(changed).toBe(true);
+    expect(fist.system.equipped).toBe(false);
+    expect(inv.weaponSets.active).toBe('I');
+    expect(inv.weaponSets.sets.I).toEqual({ mainhand: 'a', offhand: null });
+    expect(inv.weaponSets.sets.III).toEqual({ mainhand: 'unarmed-item', offhand: null });
+  });
 });

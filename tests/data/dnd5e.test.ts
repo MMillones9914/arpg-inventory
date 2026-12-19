@@ -151,6 +151,27 @@ describe('dnd5e helpers', () => {
     expect(equippedInfo(bow, actor)?.damageModifiers).toBe('+4');
   });
 
+  it('resolves @mod and @prof damage tokens for the info panel', () => {
+    const actor = {
+      system: {
+        abilities: { str: { mod: 3 }, dex: { mod: 1 } },
+        attributes: { prof: 2 }
+      }
+    };
+    const weapon = {
+      name: 'Magic Sword',
+      type: 'weapon',
+      system: {
+        properties: new Set([]),
+        damage: { base: { formula: '1d8 + @mod + @prof', bonus: '', types: new Set(['slashing']) } }
+      }
+    };
+    const info = equippedInfo(weapon, actor);
+    expect(info?.damage).toBe('1d8 + 3 + 2');
+    // @mod was already in the formula, so it must not be appended twice.
+    expect(info?.damageModifiers).toBeNull();
+  });
+
   it('maps holding mode to the dnd5e attack mode used by rolls', async () => {
     const versatile = { type: 'weapon', system: { properties: new Set(['ver']) } };
     const glaive = { type: 'weapon', system: { properties: new Set(['two']) } };

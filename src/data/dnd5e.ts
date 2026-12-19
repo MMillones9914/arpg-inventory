@@ -184,12 +184,17 @@ export interface EquippedInfo {
   properties: string[];
 }
 
-function damageFormula(raw: any): string | null {
-  if (typeof raw === 'string') return raw || null;
+function damageFormula(raw: any, item?: any, actor?: any): string | null {
+  if (typeof raw === 'string') return resolveDamageText(raw, item, actor);
   const formula = String(raw?.formula ?? '').trim();
-  const bonus = String(raw?.bonus ?? '').trim();
-  if (formula && bonus && bonus !== '@mod') return `${formula} ${bonus}`;
-  return formula || null;
+  const bonusRaw = String(raw?.bonus ?? '').trim();
+  // dnd5e stores "@mod" as the default ability placeholder; the actual ability
+  // modifier is already appended by damageModifiers(), so avoid duplicating it.
+  if (formula && bonusRaw && bonusRaw !== '@mod') {
+    const bonus = resolveDamageText(bonusRaw, item, actor) ?? bonusRaw;
+    if (bonus && bonus !== '+0' && bonus !== '0') return `${formula} ${/^[+-]/.test(bonus) ? bonus : `+ ${bonus}`}`.replace(/\s+/g, ' ').trim();
+  }
+  return resolveDamageText(formula, item, actor);
 }
 
 function damageTypeKeys(raw: any): string[] {
@@ -251,29 +256,108 @@ function damageAbility(item: any, actor: any): string {
   return isRangedWeapon(item) ? 'dex' : 'str';
 }
 
-function signedFormula(raw: any): string | null {
+function proficiencyBonus(actor: any): number | null {
+  const candidates = [
+    actor?.system?.attributes?.prof,
+    actor?.system?.attributes?.proficiency,
+    actor?.system?.prof
+  ];
+  for (const raw of candidates) {
+    const value = Number(typeof raw === 'object' && raw !== null ? raw.value ?? raw.total ?? raw.mod : raw);
+    if (Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
+function resolveDamageToken(token: string, item: any, actor: any): number | null {
+  const key = token.trim().replace(/^@/, '');
+  if (!key) return null;
+  if (key === 'mod') {
+    const ability = damageAbility(item, actor);
+    return abilityModifier(actor, ability);
+  }
+  if (key === 'prof' || key === 'pb') return proficiencyBonus(actor);
+  const abilityMatch = key.match(/^abilities\.([a-z]{3})\.mod$/i);
+  if (abilityMatch) return abilityModifier(actor, abilityMatch[1].toLowerCase());
+  return null;
+}
+
+function signedFormula(raw: any, item?: any, actor?: any): string | null {
   if (raw === undefined || raw === null || raw === '') return null;
   if (typeof raw === 'number' && Number.isFinite(raw)) return signed(raw);
-  const text = String(raw).trim();
+  let text = String(raw).trim();
   if (!text) return null;
+
+  // Replace common dnd5e roll tokens so the info panel shows real numbers.
+  if (text.includes('@')) {
+    let unresolved = false;
+    text = text.replace(/@[\w.]+/g, (match) => {
+      const value = item && actor ? resolveDamageToken(match, item, actor) : null;
+      if (value === null) { unresolved = true; return match; }
+      return String(value);
+    });
+    // Pure token replacement like "@mod" -> "3".
+    if (!unresolved && /^[+-]?\d+(?:\.\d+)?$/.test(text)) return signed(Number(text));
+    // Simple numeric expression like "3 + 2" or "4 - 1".
+    if (!unresolved && /^[\d+\-()\s.]+$/.test(text)) {
+      try {
+        // eslint-disable-next-line no-new-func
+        const value = Function(`"use strict"; return (${text});`)();
+        if (typeof value === 'number' && Number.isFinite(value)) return signed(value);
+      } catch { /* fall through */ }
+    }
+    if (unresolved) return /^[+-]/.test(text) ? text : `+${text}`;
+    return /^[+-]/.test(text) ? text : `+${text}`;
+  }
+
   if (/^[+-]?\d+(?:\.\d+)?$/.test(text)) return signed(Number(text));
   return /^[+-]/.test(text) ? text : `+${text}`;
 }
 
+function resolveDamageText(raw: any, item?: any, actor?: any): string | null {
+  if (typeof raw !== 'string') return raw ? String(raw) : null;
+  const text = raw.trim();
+  if (!text || !text.includes('@')) return text || null;
+  let unresolved = false;
+  const resolved = text.replace(/@[\w.]+/g, (match) => {
+    const value = item && actor ? resolveDamageToken(match, item, actor) : null;
+    if (value === null) { unresolved = true; return match; }
+    return signed(value);
+  });
+  if (!unresolved) {
+    // Clean "+ -2" / "- -2" artifacts from token replacement.
+    return resolved
+      .replace(/\+\s*-/g, '- ')
+      .replace(/-\s*-/g, '+ ')
+      .replace(/\+\s*\+/g, '+ ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+  return resolved;
+}
+
+function formulaIncludesMod(raw: any): boolean {
+  const text = typeof raw === 'string' ? raw : String(raw?.formula ?? raw?.bonus ?? '');
+  return /(^|[^.\w])@mod\b/.test(text) || /@abilities\.[a-z]{3}\.mod\b/i.test(text);
+}
+
 /** Ability modifier and actor-wide damage bonus appended to the weapon die. */
-function damageModifiers(item: any, actor: any): string | null {
+function damageModifiers(item: any, actor: any, baseDamage: any = null): string | null {
   if (dnd5eItemType(item).toLowerCase() !== 'weapon') return null;
   const parts: string[] = [];
-  const ability = damageAbility(item, actor);
-  const modifier = abilityModifier(actor, ability);
-  if (modifier !== null && modifier !== 0) parts.push(signed(modifier));
+  // If the formula already embeds @mod, resolving it in the formula is enough.
+  if (!formulaIncludesMod(baseDamage)) {
+    const ability = damageAbility(item, actor);
+    const modifier = abilityModifier(actor, ability);
+    if (modifier !== null && modifier !== 0) parts.push(signed(modifier));
+  }
   const kind = isRangedWeapon(item) ? 'rwak' : 'mwak';
   // v14/dnd5e 4+: rolls.damage.<kind>.bonus. Do NOT touch legacy bonuses.* (deprecated).
   const rolls = actor?.system?.rolls?.damage;
   const bonus = (rolls && typeof rolls === 'object')
     ? (rolls as any)?.[kind]?.bonus
     : undefined;
-  const bonusLabel = signedFormula(bonus);
+  const bonusLabel = signedFormula(bonus, item, actor);
   if (bonusLabel && bonusLabel !== '+0') parts.push(bonusLabel);
   return parts.length ? parts.join(' ') : null;
 }
@@ -291,12 +375,12 @@ export function equippedInfo(item: any, actor: any): EquippedInfo | null {
     name: String(item.name ?? ''),
     itemType: String(item.type ?? ''),
     rarity: String(system.rarity ?? item.rarity ?? ''),
-    damage: type === 'weapon' ? (damageFormula(baseDamage) ?? null) : null,
+    damage: type === 'weapon' ? (damageFormula(baseDamage, item, actor) ?? null) : null,
     damageTypes: type === 'weapon'
       ? damageTypeKeys(system.damage?.base?.types ?? (Array.isArray(parts[0]) ? parts[0][1] : null))
       : [],
-    altDamage: type === 'weapon' ? damageFormula(system.damage?.versatile) : null,
-    damageModifiers: damageModifiers(item, actor),
+    altDamage: type === 'weapon' ? damageFormula(system.damage?.versatile, item, actor) : null,
+    damageModifiers: damageModifiers(item, actor, baseDamage),
     range: type === 'weapon' ? rangeLabel(system, thrown) : null,
     throwRange: thrown ? thrownRangeLabel(system) : null,
     mastery: type === 'weapon' ? (String(system.mastery ?? '') || null) : null,

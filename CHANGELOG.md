@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cross-window drag & drop no longer depends on the `drop` event landing on the trash window: a dragend fallback based on the final pointer position resolves the destination (trash, grid cell, equipment slot or container tab) and prevents double moves.
 - The shared inventory grid builder now powers the trash grid, so placement, stacking, validation, rotation preview and drop-id resolution are identical in both windows.
 
+## [0.11.9] - 2026-12-19
+
+### Changed
+- Hacer clic en un arma equipada en la barra de armas ahora dispara el flujo normal de uso/ataque de Foundry/dnd5e (ventana de ataque/actividad, compatible con módulos como Midi-QOL al delegar en `item.use()`/`roll()` genéricos). Arrastrar el arma sigue funcionando: solo cuenta como clic si no hubo movimiento.
+- El panel de daño resuelve tokens de dnd5e como `@mod` y `@prof` a valores numéricos reales usando el actor y la habilidad del arma, evitando mostrar literales como `1d8 + @mod`.
+
+### Fixed
+- La transición entre sets I/II/III ya no descuadra las manos: al cambiar de set se desequipan también restos de armas/unarmed que hayan quedado `equipped` en dnd5e, y el item real de "Unarmed Strike" queda reservado solo para el set III.
+- La sincronización de sets detecta y corrige el caso en que el puño desarmado y un arma normal quedan equipados a la vez, evitando que el cambio de set quite armas equivocadas.
+
 ## [0.11.8] - 2026-12-18
 
 ### Changed

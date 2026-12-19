@@ -22,6 +22,48 @@ function needsBothHands(item: any): boolean {
   return isTwoHandedWeapon(item, item?.getFlag?.(MODULE_ID, 'twoHanded') === true);
 }
 
+type EquipMutator = (item: any, equipped: boolean) => void;
+
+/**
+ * The unarmed-strike document is a real weapon in dnd5e, but it belongs only
+ * to set III. Equipping a normal weapon must unequip it (and vice versa),
+ * otherwise Foundry keeps reporting two active "weapons" and the saved sets
+ * get scrambled when switching between I/II and III.
+ */
+function enforceUnarmedExclusivity(actor: any, mutate: EquipMutator): boolean {
+  const items = [...(actor?.items ?? [])];
+  const unarmed = items.find((item: any) => isUnarmedStrikeItem(item));
+  if (!unarmed) return false;
+  const normalWeapon = items.find((item: any) =>
+    item !== unarmed
+    && isInventoryItem(item)
+    && String(item?.system?.equipped) === 'true'
+    && dnd5eItemType(item).toLowerCase() === 'weapon'
+  );
+  if (!normalWeapon) return false;
+  const shouldEquip = String(unarmed?.system?.equipped) === 'true' && !normalWeapon;
+  // If a normal weapon is equipped while the fist is also equipped, the fist
+  // is the leftover from set III: unequip it. The inverse is handled by the UI
+  // when the user equips the unarmed item again.
+  if (String(unarmed?.system?.equipped) === 'true') {
+    mutate(unarmed, shouldEquip);
+    return !shouldEquip;
+  }
+  return false;
+}
+
+/**
+ * Same reconciliation for the real item documents, used before reading
+ * equipped hands so external modules cannot leave set III active implicitly.
+ * Mutating `system.equipped` in memory is safe: Foundry is still the source of
+ * truth and the next update writes back only the fields we actually change.
+ */
+export function normalizeUnarmedEquipment(actor: any): boolean {
+  return enforceUnarmedExclusivity(actor, (item, equipped) => {
+    if (item?.system) item.system.equipped = equipped;
+  });
+}
+
 /**
  * Hands currently equipped in dnd5e. A two-handed weapon is stored once: the
  * equipment layer mirrors it into both hand slots. A lone weapon keeps the
@@ -114,6 +156,7 @@ export function syncWeaponSetsFromEquipment(actor: any, inv: any): boolean {
   if (!inv) return false;
   inv.weaponSets = normalizeWeaponSets(inv.weaponSets);
   syncUnarmedSet(actor, inv);
+  const unarmedAdjusted = normalizeUnarmedEquipment(actor);
   const active = inv.weaponSets.active;
   const saved = inv.weaponSets.sets[active];
   const preferred: EquippedHands = {
@@ -123,8 +166,9 @@ export function syncWeaponSetsFromEquipment(actor: any, inv: any): boolean {
   const hands = equippedWeaponHands(actor, preferred);
 
   // Unequipping everything keeps the saved loadouts intact: the weapons are
-  // still stored in their set, ready for the next switch.
-  if (!hands.mainhand && !hands.offhand) return false;
+  // still stored in their set, ready for the next switch. An adjusted unarmed
+  // item still counts as a real change so the caller renders the new state.
+  if (!hands.mainhand && !hands.offhand) return unarmedAdjusted;
 
   const equippedIds = new Set<string>([hands.mainhand, hands.offhand].filter(Boolean) as string[]);
   // Set III is reserved for the unarmed item, so normal weapons only land in I/II.
@@ -154,5 +198,5 @@ export function syncWeaponSetsFromEquipment(actor: any, inv: any): boolean {
       if (set.offhand === id) set.offhand = null;
     }
   }
-  return changed;
+  return changed || unarmedAdjusted;
 }

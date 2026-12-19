@@ -230,3 +230,18 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 ### Criterios de aceptación
 - [x] Al pasar el mouse sobre una pila de 50 monedas dentro de un total de 120, aparece solo `Cantidad: 120` una vez.
 - [x] Una pila rotada 2×1 muestra el icono sin deformación y la insignia `xN` dentro de la celda.
+
+## M12 — Fluidez de sets de armas y uso directo (0.11.9) ✅
+**Objetivo:** que los sets I/II/III se comporten como un intercambio de manos fiable y que los datos/clics del arma sean útiles.
+
+### Entregables
+- [x] Al cambiar entre I, II y III se desequipan los restos reales de armas/unarmed que sigan `equipped` en dnd5e; el item de Unarmed Strike solo pertenece al set III.
+- [x] `syncWeaponSetsFromEquipment()` corrige el estado mixto "puño + arma normal equipados" y no desarma los sets por culpa de ese residuo.
+- [x] El daño mostrado en el panel resuelve tokens como `@mod` y `@prof` usando el actor real; no duplica `@mod` si ya venía en la fórmula.
+- [x] Clic normal sobre un arma equipada dispara el flujo genérico de uso/ataque de Foundry/dnd5e (`item.use`/`roll`), sin romper el arrastre.
+- [x] Tests de regresión para tokens de daño y para la exclusión unarmed/arma normal.
+
+### Criterios de aceptación
+- [x] Cambiar de III a I/II y volver a III no desequipa ni mueve armas ajenas; el puño solo queda equipado en III.
+- [x] Un arma con fórmula `1d8 + @mod + @prof` muestra valores numéricos reales (ej. `1d8 + 3 + 2`) en vez de literales.
+- [x] Un clic corto sobre un arma equipada abre el flujo de uso/ataque; arrastrarla no dispara ese flujo.

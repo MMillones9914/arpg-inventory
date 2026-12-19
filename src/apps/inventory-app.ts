@@ -183,6 +183,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
   _dragPointerHandler: ((ev: DragEvent) => void) | null = null;
   _dragEndHandler: ((ev: DragEvent) => void) | null = null;
   _dragEndHandled = false;
+  _weaponClick: { slot: string; itemId: string; x: number; y: number; moved: boolean } | null = null;
 
   constructor(options: any = {}) {
     super(options);
@@ -424,10 +425,23 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const id = inv.equipment?.[slot];
       if (id && !desired.has(String(id))) previous.add(String(id));
     }
+    // Also unequip any real hand weapon/unarmed item still equipped in dnd5e.
+    // This keeps I/II/III transitions fluid even when other modules or a stale
+    // item state left extra equipped weapons behind.
+    for (const item of this.actor?.items ?? []) {
+      if (!isInventoryItem(item) || item?.system?.equipped !== true) continue;
+      const id = String(item.id);
+      if (desired.has(id)) continue;
+      const type = String(item?.type ?? '').toLowerCase();
+      const isHandWeapon = type === 'weapon' || type === 'shield' || isUnarmedStrikeItem(item);
+      if (isHandWeapon) previous.add(id);
+    }
     // Previous set weapons stay stored in their set; just clear equipment slots.
     for (const slot of ['mainhand', 'offhand'] as const) inv.equipment[slot] = null;
     for (const id of previous) {
-      inv.placements[id] = null; // keep out of grid; stored in weapon set
+      // Real item reserved by the unarmed set must never fall back to the grid.
+      // Keep out of grid; stored in a weapon set.
+      inv.placements[id] = null;
     }
 
     // Equip target weapons in their saved hands.
@@ -1217,6 +1231,46 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     } catch (e) {
       warn('Could not open item sheet', e);
     }
+  }
+
+  /**
+   * A plain click on a weapon slot should feel like clicking the weapon in the
+   * character sheet: use the normal Foundry/dnd5e workflow. We try the generic
+   * item APIs in order and let the system decide (attack dialog, Midi-QOL,
+   * activity choice, etc.). No module-specific branching.
+   */
+  async _useWeaponItem(itemId: string | null | undefined, sourceEvent?: MouseEvent) {
+    if (!itemId) return false;
+    const item = this.actor?.items?.get?.(itemId);
+    if (!item || !isInventoryItem(item)) return false;
+    const event = sourceEvent ?? new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      view: window
+    });
+
+    const candidates: Array<() => unknown> = [
+      () => item.use?.({ event, legacy: false }),
+      () => item.use?.({}, { event }),
+      () => item.use?.({ event }),
+      () => item.roll?.({ event }),
+      () => item.rollAttack?.({ event }),
+      () => item.sheet?.render?.(true)
+    ];
+
+    for (const run of candidates) {
+      try {
+        const result = run();
+        if (result && typeof (result as Promise<unknown>).then === 'function') {
+          await (result as Promise<unknown>);
+        }
+        // `false` means the system explicitly refused the action; keep trying.
+        if (result !== false) return true;
+      } catch (e) {
+        warn('Weapon use attempt failed, trying next handler', e);
+      }
+    }
+    return false;
   }
 
   /**
@@ -2041,7 +2095,31 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           }
         }
 
+        slotEl.addEventListener('pointerdown', (ev) => {
+          if (ev.button !== 0) return;
+          this._weaponClick = {
+            slot: slot.id,
+            itemId: String(item.id),
+            x: ev.clientX,
+            y: ev.clientY,
+            moved: false
+          };
+          delete slotEl.dataset.arpgDidDrag;
+        });
+        slotEl.addEventListener('pointermove', (ev) => {
+          const state = this._weaponClick;
+          if (!state || state.slot !== slot.id || state.moved) return;
+          const dx = ev.clientX - state.x;
+          const dy = ev.clientY - state.y;
+          if (Math.hypot(dx, dy) > 4) state.moved = true;
+        });
+        slotEl.addEventListener('pointerup', () => {
+          // Keep moved state for the click handler; reset on next pointerdown.
+        });
         slotEl.addEventListener('dragstart', (ev) => {
+          const state = this._weaponClick;
+          if (state?.slot === slot.id) state.moved = true;
+          slotEl.dataset.arpgDidDrag = 'true';
           this._beginDrag(ev, item.id, { kind: 'equipment', slot: slot.id });
         });
       } else {
@@ -2073,8 +2151,20 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       slotEl.addEventListener('click', (ev) => {
         if (slot.side !== 'weapon') return;
         ev.stopPropagation();
+        const slotItemId = inv.equipment?.[slot.id] ? String(inv.equipment[slot.id]) : '';
+        const slotItem = slotItemId ? this.actor?.items?.get?.(slotItemId) : null;
         this.weaponInfoSlot = slot.id;
         this._updateWeaponInfo(inv, root);
+        // A plain click (not the end of a drag) uses the weapon so Foundry/dnd5e
+        // opens its normal attack/use workflow. We avoid click-after-drag with a
+        // tiny movement guard tracked on pointerdown.
+        const didDrag = slotEl.dataset.arpgDidDrag === 'true' || this._weaponClick?.moved === true;
+        delete slotEl.dataset.arpgDidDrag;
+        if (this._weaponClick?.slot === slot.id) this._weaponClick.moved = false;
+        if (didDrag) return;
+        if (slotItem && (slot.id === 'mainhand' || slot.id === 'offhand' || String(slotItem.type ?? '').toLowerCase() === 'weapon')) {
+          void this._useWeaponItem(String(slotItem.id), ev);
+        }
       });
 
       if (slot.side === 'weapon') {
