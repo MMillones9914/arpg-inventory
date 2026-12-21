@@ -294,3 +294,15 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 ### Criterios de aceptación
 - [x] El panel muestra `1d6 + 3` (o el dado real correspondiente) y no `1 + mod + 1 + 3`.
 - [x] Un arma con bonus de daño legítimo sigue mostrando ese bonus añadido al final.
+
+## M17 — Sin duplicidad en la línea de daño (0.11.14) ✅
+**Objetivo:** que la línea de daño no repita la misma información cuando la fórmula base y los modificadores contienen los mismos términos.
+
+### Entregables
+- [x] Helper `combineDamageText()` que normaliza, compone y deduplica términos numéricos al mostrar `damage` y `damageModifiers`.
+- [x] Uso del helper en el panel de equipo, manteniendo intacta la fuente de datos de dnd5e.
+- [x] Tests de regresión para duplicados, fórmulas pegadas y bonuses legítimos.
+
+### Criterios de aceptación
+- [x] El ataque desarmado muestra `1 + 3` una sola vez, nunca `1 + 3 1 + 3`.
+- [x] Un bonus de daño distinto (`+1`) sigue añadiéndose al final de la fórmula.

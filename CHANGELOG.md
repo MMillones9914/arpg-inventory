@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.14] - 2026-12-21
+
+### Fixed
+- El panel de daño elimina la información duplicada: cuando la fórmula base y los modificadores repiten el mismo valor (p. ej. `1 + 3` y `1 + 3`), solo se muestra una vez (`1 + 3`) en vez de `1 + 3 1 + 3`.
+- Los términos numéricos repetidos se deduplican al componer la línea de daño, sin quitar bonuses distintos que sí aportan información nueva.
+
 ## [0.11.13] - 2026-12-21
 
 ### Fixed

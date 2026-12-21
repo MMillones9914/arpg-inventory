@@ -23,6 +23,7 @@ import {
 } from '../data/inventory-service';
 import {
   attunementState,
+  combineDamageText,
   equippedInfo,
   infoDescription,
   isTwoHandedWeapon,
@@ -605,8 +606,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
     const twoHanded = this._usesTwoHands(item);
     const damage = twoHanded && info.altDamage ? info.altDamage : info.damage;
-    if (damage) {
-      const damageValue = info.damageModifiers ? `${damage} ${info.damageModifiers}` : damage;
+    const damageValue = combineDamageText(damage, info.damageModifiers);
+    if (damageValue) {
       this._infoRow(
         panel,
         twoHanded && info.altDamage ? 'Daño (2 manos)' : 'Daño',

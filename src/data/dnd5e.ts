@@ -358,6 +358,43 @@ function damageFormula(raw: any, item?: any, actor?: any): string | null {
   return resolvedFormula || null;
 }
 
+/** Normalize a damage line so repeated numeric terms can be compared. */
+function normalizeDamageText(raw: string | null | undefined): string {
+  return String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\+\s*/g, ' + ')
+    .replace(/(\d)\s+(\d)/g, '$1 + $2')
+    .replace(/\+\s*\+/g, '+')
+    .trim();
+}
+
+/** Drop repeated numeric terms (e.g. `1 + 3 + 1 + 3` -> `1 + 3`). */
+function dedupeNumericTerms(text: string): string {
+  const seen = new Set<string>();
+  const terms = text.split(/\s*\+\s*/).map((term) => term.trim()).filter(Boolean);
+  const kept: string[] = [];
+  for (const term of terms) {
+    if (/^[+-]?\d+(?:\.\d+)?$/.test(term)) {
+      const key = term.replace(/^\+/, '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    kept.push(term);
+  }
+  return kept.join(' + ');
+}
+
+/** Join base damage and modifiers without repeating the same information. */
+export function combineDamageText(damage: string | null, modifiers: string | null): string | null {
+  const base = normalizeDamageText(damage);
+  const extra = normalizeDamageText(modifiers).replace(/^\+\s*/, '').trim();
+  if (!base) return extra ? dedupeNumericTerms(extra) : null;
+  if (!extra) return dedupeNumericTerms(base);
+  // Some dnd5e effects expose the same term as both base damage and modifier.
+  if (base === extra || base.endsWith(`+ ${extra}`)) return dedupeNumericTerms(base);
+  return dedupeNumericTerms(`${base} + ${extra}`);
+}
+
 function damageTypeKeys(raw: any): string[] {
   if (raw instanceof Set) return [...raw].map((value) => String(value).toLowerCase());
   if (Array.isArray(raw)) return raw.map((value) => String(value).toLowerCase());

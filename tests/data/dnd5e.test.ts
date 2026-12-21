@@ -11,6 +11,7 @@ import {
   weaponHands,
   isTwoHandedWeapon,
   hasWeaponMastery,
+  combineDamageText,
   equippedInfo,
   infoDescription,
   attackModeForItem,
@@ -288,6 +289,14 @@ describe('dnd5e helpers', () => {
     const info = equippedInfo(weapon, {});
     expect(info?.damage).toBe('1d4 + 0');
     expect(info?.damage).not.toMatch(/@/);
+  });
+
+  it('removes duplicated damage information when showing modifiers', () => {
+    expect(combineDamageText('1 + 3', '1 + 3')).toBe('1 + 3');
+    expect(combineDamageText('1 + 3', '+ 1 + 3')).toBe('1 + 3');
+    expect(combineDamageText('1 + 3 1 + 3', null)).toBe('1 + 3');
+    expect(combineDamageText('1d6 + 3', '+3')).toBe('1d6 + 3');
+    expect(combineDamageText('1d8 + 3', '+1')).toBe('1d8 + 3 + 1');
   });
 
   it('maps holding mode to the dnd5e attack mode used by rolls', async () => {
