@@ -184,32 +184,73 @@ export interface EquippedInfo {
   properties: string[];
 }
 
+/** Normalize dnd5e scale dice (e.g. `d6`, `{number:null, faces:6}`) to `1d6`. */
+function dieText(raw: any): string | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'object') {
+    // ScaleValueTypeDice stores faces/number separately and exposes formula/die.
+    const candidates = [(raw as any).formula, (raw as any).die, (raw as any).value];
+    for (const candidate of candidates) {
+      const text = dieText(candidate);
+      if (text) return text;
+    }
+    const faces = Number((raw as any).faces ?? (raw as any).sides);
+    if (Number.isFinite(faces) && faces > 0) {
+      const number = Number((raw as any).number);
+      const count = Number.isFinite(number) && number > 0 ? Math.round(number) : 1;
+      return `${count}d${Math.round(faces)}`;
+    }
+    return null;
+  }
+  const text = String(raw).trim().toLowerCase().replace(/\s+/g, '');
+  const match = text.match(/^(\d*)d(\d+)$/);
+  if (!match) return null;
+  const count = match[1] ? Number(match[1]) : 1;
+  const faces = Number(match[2]);
+  if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(faces) || faces <= 0) return null;
+  return `${count}d${faces}`;
+}
+
 /** dnd5e uses `scale.monk.die` as a live reference to the Martial Arts die. */
 function monkScaleDie(actor: any): string | null {
-  const scale = actor?.system?.scale?.monk;
-  if (!scale) return null;
-  for (const candidate of [scale.die, scale.value, scale.current, scale.formula]) {
-    const text = String(candidate ?? '').trim();
-    if (/^\dd\d+$/i.test(text)) return text.toLowerCase();
+  const monk = actor?.system?.scale?.monk;
+  if (!monk) return null;
+  // Real dnd5e data exposes `monk.die` as a ScaleValueTypeDice object, so we
+  // must read faces/number (or its formula), not stringify the object.
+  for (const candidate of [monk.die, monk.value, monk.current, monk.formula, monk]) {
+    const die = dieText(candidate);
+    if (die) return die;
   }
-  // Newer schemas expose the value as a number of sides (e.g. 6 -> 1d6).
-  const sides = Number(scale.die ?? scale.value ?? scale.current);
-  if (Number.isFinite(sides) && sides > 0) return `1d${Math.round(sides)}`;
   return null;
+}
+
+function replaceMonkDie(text: string | null | undefined, actor?: any): string | null {
+  if (text === null || text === undefined) return null;
+  const die = monkScaleDie(actor);
+  if (!die) return String(text);
+  const match = die.match(/^(\d*)d(\d+)$/i);
+  if (!match) return String(text);
+  const count = match[1] || '1';
+  const faces = match[2];
+  // dnd5e writes `1@scale.monk.die`; replacing only the token would yield
+  // `11d6`, so consume any numeric prefix and rebuild the die term.
+  return String(text).replace(/(\d*)@?scale\.monk\.die/gi, (_full, prefix: string) => {
+    const leading = prefix.replace('@', '');
+    return leading ? `${leading}d${faces}` : `${count}d${faces}`;
+  });
 }
 
 function damageFormula(raw: any, item?: any, actor?: any): string | null {
   if (typeof raw === 'string') {
-    return resolveDamageText(raw, item, actor)?.replace(/@?scale\.monk\.die/gi, monkScaleDie(actor) ?? '1d4') ?? null;
+    const text = replaceMonkDie(raw, actor);
+    return text ? resolveDamageText(text, item, actor) : null;
   }
-  const formulaRaw = String(raw?.formula ?? '').trim();
-  const formula = formulaRaw.replace(/@?scale\.monk\.die/gi, monkScaleDie(actor) ?? '1d4');
-  const bonusRaw = String(raw?.bonus ?? '').trim();
+  const formula = replaceMonkDie(String(raw?.formula ?? '').trim(), actor) ?? '';
+  const bonusRaw = replaceMonkDie(String(raw?.bonus ?? '').trim(), actor) ?? '';
   // dnd5e stores "@mod" as the default ability placeholder; the actual ability
   // modifier is already appended by damageModifiers(), so avoid duplicating it.
   if (formula && bonusRaw && bonusRaw !== '@mod') {
-    const bonusRawResolved = bonusRaw.replace(/@?scale\.monk\.die/gi, monkScaleDie(actor) ?? '1d4');
-    const bonus = resolveDamageText(bonusRawResolved, item, actor) ?? bonusRawResolved;
+    const bonus = resolveDamageText(bonusRaw, item, actor) ?? bonusRaw;
     if (bonus && bonus !== '+0' && bonus !== '0') return `${formula} ${/^[+-]/.test(bonus) ? bonus : `+ ${bonus}`}`.replace(/\s+/g, ' ').trim();
   }
   return resolveDamageText(formula, item, actor);

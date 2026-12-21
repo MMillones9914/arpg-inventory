@@ -87,13 +87,4 @@ export function registerSettings() {
     default: 'light',
     onChange: () => refreshInventoryForActor()
   });
-
-  game.settings.register(MODULE_ID, 'sounds', {
-    name: 'ARPGINV.Settings.Sounds.Name',
-    hint: 'ARPGINV.Settings.Sounds.Hint',
-    scope: 'client',
-    config: true,
-    type: Boolean,
-    default: true
-  });
 }

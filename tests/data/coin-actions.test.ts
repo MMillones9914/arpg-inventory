@@ -38,8 +38,7 @@ function makeActor() {
 
 beforeAll(async () => {
   globals.foundry = {
-    applications: { api: { ApplicationV2: class {}, DialogV2: MockDialogV2 } },
-    audio: { AudioHelper: { play: vi.fn() } }
+    applications: { api: { ApplicationV2: class {}, DialogV2: MockDialogV2 } }
   };
   globals.dnd5e = { applications: { ContextMenu5e: class {} } };
   globals.ui = {

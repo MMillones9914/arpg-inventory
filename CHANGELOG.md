@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.11] - 2026-12-21
+
+### Fixed
+- El dado de artes marciales del monje se lee ahora desde el objeto real de dnd5e (`actor.system.scale.monk.die`, con `faces`/`number`), no desde un texto simple. Se elimina el fallback a `1d4` que mostraba un dado incorrecto.
+- La fórmula real `1@scale.monk.die + @mod` se convierte en `1d6 + 3` sin dejar un `11d6` ni duplicar el modificador de habilidad.
+
+### Changed
+- El inventario no reproduce ningún audio: se eliminan el helper de sonido, el setting de sonidos, sus textos y todas las llamadas al abrir/cerrar, equipar, colocar, apilar o fallar una acción.
+
 ## [0.10.38] - 2026-12-10
 
 ### Added

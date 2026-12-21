@@ -38,10 +38,6 @@
         "ChoiceLight": "Light",
         "ChoiceDark": "Dark",
         "ChoiceHighContrast": "High contrast"
-      },
-      "Sounds": {
-        "Name": "Inventory sounds",
-        "Hint": "Play short sounds when equipping, placing, stacking or failing to place an item."
       }
     },
     "App": {

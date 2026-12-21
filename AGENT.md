@@ -1,6 +1,6 @@
 # AGENT.md — Guía del agente de desarrollo
 
-> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.11.10**.
+> Documento vivo. Define arquitectura, convenciones y reglas de trabajo del módulo **ARPG Inventory** para Foundry VTT v14. Versión del documento: **0.11.11**.
 
 ---
 
@@ -75,11 +75,10 @@ src/
 │   └── ui-hooks.ts                # "Inventory (B)" en actores y "ARPG Propiedades" en objetos
 ├── input/keybindings.ts           # tecla B (abrir/cerrar, oficial + fallback)
 ├── module.ts                      # init/ready
-├── settings.ts                    # capacidad, tema y sonidos
+├── settings.ts                    # capacidad y tema
 ├── types/foundry.d.ts             # declarations globales
 └── utils/
-    ├── logger.ts
-    └── sound.ts                   # feedback opcional con assets de Foundry
+    └── logger.ts
 styles/arpg-inventory.css
 lang/en.json
 tests/{data,engine}/*.test.ts   # incluye dnd5e.test.ts y ux.test.ts
@@ -97,7 +96,7 @@ tests/{data,engine}/*.test.ts   # incluye dnd5e.test.ts y ux.test.ts
 - Cadenas visibles al usuario: usar `game.i18n.localize` cuando exista clave en `lang/en.json`.
 - Reglas dnd5e y permisos van en `src/data/dnd5e.ts` (puro, testeable); la UI solo consume esos helpers.
 - Mutar flags del inventario está permitido únicamente al GM (`canEditInventory`); otros usuarios ven la app en solo lectura.
-- El organizador de inventario vive en `src/engine/inventory-sorter.ts` (puro, testeable): ordena por categoría, tamaño, rareza y nombre, coloca cada objeto en el primer hueco superior-izquierdo y solo rota cuando mejora la posición; el botón ordena la zona activa y Shift+clic todas las disponibles, y si no caben todos los objetos no escribe nada. Lógica de UX no dependiente de Foundry va en `src/data/ux.ts` (puro, testeable); los icons de placeholders en `src/data/placeholders.ts`; las reglas de contenedores en `src/data/containers.ts`; la capacidad derivada en `src/data/container-capacity.ts`; el filtro de tipos de ítem en `src/data/inventory-items.ts`; los permisos en `src/data/permissions.ts` y las revisiones en `src/data/inventory-sync.ts`; el sonido opcional en `src/utils/sound.ts`.
+- El organizador de inventario vive en `src/engine/inventory-sorter.ts` (puro, testeable): ordena por categoría, tamaño, rareza y nombre, coloca cada objeto en el primer hueco superior-izquierdo y solo rota cuando mejora la posición; el botón ordena la zona activa y Shift+clic todas las disponibles, y si no caben todos los objetos no escribe nada. Lógica de UX no dependiente de Foundry va en `src/data/ux.ts` (puro, testeable); los icons de placeholders en `src/data/placeholders.ts`; las reglas de contenedores en `src/data/containers.ts`; la capacidad derivada en `src/data/container-capacity.ts`; el filtro de tipos de ítem en `src/data/inventory-items.ts`; los permisos en `src/data/permissions.ts` y las revisiones en `src/data/inventory-sync.ts`. El inventario no reproduce audio.
 - Un placeholder solo se renderiza cuando el slot/arma/zona está vacío; todos usan el mismo filtro grisáreo y opacidad para quedar como fondo. La excepción son las pestañas de zona disponibles (icono a color) y las armas (placeholder a pantalla completa).
 - `backpack` se habilita con cualquier ítem de tipo `container`; `quiver` por nombre (`quiver`/`carcaj`). Si no hay contenedor, la pestaña sigue visible pero inactiva (grisárea, borde discontinuo, `aria-disabled`) y avisa con `ui.notifications.warn` al intentar usarla; sus ítems se reubican en una zona válida.
 - La pestaña de un contenedor disponible usa la imagen del ítem contenedor del actor; si no existe, usa el icono core atenuado.
@@ -153,7 +152,7 @@ Un item está en **una sola zona**; `removeItemFromInventory` lo saca de todas a
 
 Permisos: el GM edita cualquier actor; un jugador solo edita los actores que posee; los observadores abren el panel en solo lectura. Toda escritura usa `setActorInventory`, que verifica la revisión actual, incrementa `revision` y guarda `updatedBy`/`updatedAt`. Si otra cliente ganó la carrera, se descarta el guardado, se avisa y se recarga la versión ganadora; los hooks de flag remoto refrescan los paneles abiertos.
 
-`syncUnarmedSet()` no reemplaza el Item ya guardado en `III.mainhand`: una vez que el usuario elige ese documento, su ID es la fuente de verdad y la detección por nombre solo se usa si el set está vacío o el Item desapareció. Por eso, al cambiar a I/II el ataque desarmado se desequipa pero sigue reservado en III y nunca vuelve al grid. Además, la sincronización corrige el caso residual “puño + arma normal equipados” y el cambio de set desequipa cualquier arma/unarmed real que siga `equipped` en dnd5e aunque ya no esté en las manos activas. La barra de armas abre el flujo genérico de uso/ataque de Foundry con un clic corto (sin interferir con drag), y el panel de daño resuelve `@mod`/`@prof` y la referencia `scale.monk.die` (dado de artes marciales del monje) a valores/dados reales del actor, sin duplicar el modificador.
+`syncUnarmedSet()` no reemplaza el Item ya guardado en `III.mainhand`: una vez que el usuario elige ese documento, su ID es la fuente de verdad y la detección por nombre solo se usa si el set está vacío o el Item desapareció. Por eso, al cambiar a I/II el ataque desarmado se desequipa pero sigue reservado en III y nunca vuelve al grid. Además, la sincronización corrige el caso residual “puño + arma normal equipados” y el cambio de set desequipa cualquier arma/unarmed real que siga `equipped` en dnd5e aunque ya no esté en las manos activas. La barra de armas abre el flujo genérico de uso/ataque de Foundry con un clic corto (sin interferir con drag), y el panel de daño resuelve `@mod`/`@prof` y la referencia `scale.monk.die` (dado de artes marciales del monje) a valores/dados reales del actor, leyendo el objeto real `{faces, number}` de dnd5e, respetando el prefijo `1@scale.monk.die` y sin duplicar el modificador ni aplicar fallbacks arbitrarios como `1d4`.
 
 Rendimiento: `_renderHTML()` trata la lectura del inventario como operación de solo lectura y solo escribe el flag cuando `_autoPlaceAll()` o el paso de monedas cambian realmente `placements`. `refreshInventoryForActor()` y `notifyRemoteInventoryUpdate()` agrupan varios hooks del mismo tick en un solo `render()` mediante `queueMicrotask()`. Los manejadores de drag/atajos reutilizan el `inv` ya leído en vez de llamar otra vez a `getActorInventory()`/`_zoneDefs()`, y `_buildMainEngineState()` calcula los tokens de monedas una sola vez.
 

@@ -62,7 +62,6 @@ import {
   type CoinKey
 } from '../data/coins';
 import { buildDnd5eItemContextOptions } from '../data/item-context-options';
-import { playInventorySound } from '../utils/sound';
 import { warn } from '../utils/logger';
 import { withInventoryBatch } from '../utils/inventory-batch';
 import { deleteItems, flushItemUpdates, mergeItemUpdate } from '../utils/item-updates';
@@ -474,7 +473,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     await flushItemUpdates(this.actor, updates);
 
     this.weaponInfoSlot = 'mainhand';
-    playInventorySound('equip');
     this.render(true);
     return true;
   }
@@ -709,7 +707,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       'Necesitas un contenedor para usar {name}'
     );
     ui.notifications?.warn?.(template.replace('{name}', zone?.name ?? ''));
-    playInventorySound('invalid');
   }
 
   /** Effective (already swapped) dimensions for an item in the current drag state. */
@@ -910,7 +907,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     [ids[from], ids[to]] = [ids[to], ids[from]];
     inv.containerOrder = ids;
     if (!(await this._saveInventory(inv))) return false;
-    playInventorySound('place');
     this.render(true);
     return true;
   }
@@ -998,7 +994,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           'ARPGINV.App.CannotSort',
           'No se pudo organizar la zona sin dejar objetos fuera. No se hicieron cambios.'
         ));
-        playInventorySound('invalid');
         return false;
       }
       pending.push({ zone, placements });
@@ -1006,7 +1001,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
     for (const entry of pending) entry.zone.placements = entry.placements;
     if (!(await this._saveInventory(inv))) return false;
-    playInventorySound('place');
     this.render(true);
     return true;
   }
@@ -1460,14 +1454,12 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     if (!placed) {
       ui.notifications?.warn(this._localize('ARPGINV.App.CannotRotate', 'No hay espacio para rotar este item.'));
-      playInventorySound('invalid');
       return false;
     }
 
     if (zone) zone.placements = placed.placements;
     else zone.placements = placed.placements;
     if (!(await this._saveInventory(inv))) return false;
-    playInventorySound('place');
     this.render(true);
     return true;
   }
@@ -1498,13 +1490,11 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     if (!placed) {
       ui.notifications?.warn(this._localize('ARPGINV.App.CannotRotate', 'No hay espacio para rotar este item.'));
-      playInventorySound('invalid');
       return false;
     }
 
     zone.placements = placed.placements;
     if (!(await this._saveInventory(inv))) return false;
-    playInventorySound('place');
     this.render(true);
     return true;
   }
@@ -1535,10 +1525,8 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     } catch (e) {
       warn('Could not update actor currency', e);
       ui.notifications?.warn?.(t('DeleteFailed', 'No se pudieron eliminar las monedas.'));
-      playInventorySound('invalid');
       return false;
     }
-    playInventorySound('place');
     ui.notifications?.info?.(t('Deleted', 'Eliminadas {name} x{amount}.')
       .replace('{name}', String(coin.name ?? ''))
       .replace('{amount}', String(coin.amount ?? 0)));
@@ -1717,7 +1705,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const spot = findFirstAvailable(state, grid, false);
     if (!spot) {
       ui.notifications?.warn('No free space in the main inventory');
-      playInventorySound('invalid');
       return false;
     }
     const token = { id: itemId, grid, stack: getItemStack(item), stackKey: item.name };
@@ -1728,7 +1715,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     const updates = new Map<string, any>();
     this._syncItemPlacement(item, 'main', updates);
     await flushItemUpdates(this.actor, updates);
-    playInventorySound('place');
     this.render(true);
     return true;
   }
@@ -2611,7 +2597,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     if (this._isCoinId(sourceId)) {
       if (zoneId !== 'main') {
         ui.notifications?.warn('Las monedas solo pueden ir en el inventario principal.');
-        playInventorySound('invalid');
         return false;
       }
       const zone = getInventoryZone(inv, 'main');
@@ -2622,7 +2607,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const working = zone.placements[sourceId] ? removeItem(state, sourceId) : state;
       if (!canPlace(working, coin.grid, x, y, rotated)) {
         ui.notifications?.warn('No hay espacio para esta moneda aquí.');
-        playInventorySound('invalid');
         return false;
       }
       const placed = placeItem(working, {
@@ -2634,7 +2618,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       if (!placed) return false;
       zone.placements = { ...(zone.placements ?? {}), ...placed.placements };
       if (!(await this._saveInventory(inv))) { this._endDrag(); return false; }
-      playInventorySound('place');
       this._endDrag();
       await this.render(true);
       return true;
@@ -2661,7 +2644,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
 
     if (zone.capacity.mode === 'count' && getItemStack(item).current > zone.capacity.maxCount) {
       ui.notifications?.warn('Container capacity exceeded');
-      playInventorySound('invalid');
       return false;
     }
     const gridDims = this._effectiveGrid(item, this.dragRotated);
@@ -2686,7 +2668,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const res = placeOrStack(working, token, x, y, this.dragRotated);
       if (!res) {
         ui.notifications?.warn('Cannot place item here');
-        playInventorySound('invalid');
         return false;
       }
       placements = res.state.placements;
@@ -2707,7 +2688,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       this._syncItemPlacement(this.actor.items.get(targetId), zoneId, updates);
       await flushItemUpdates(this.actor, updates);
       await deleteItems(this.actor, [draggedId]);
-      playInventorySound('stack');
     } else {
       if (partial) {
         this._persistStack(targetId, placements, updates);
@@ -2715,7 +2695,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       }
       this._syncItemPlacement(item, zoneId, updates);
       await flushItemUpdates(this.actor, updates);
-      playInventorySound(partial ? 'stack' : 'place');
     }
     this._endDrag();
     await this.render(true);
@@ -2788,7 +2767,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     }
     await flushItemUpdates(this.actor, updates);
     this.weaponInfoSlot = slotId === 'ammo' ? 'mainhand' : slotId;
-    playInventorySound('equip');
     this._endDrag();
     this.render(true);
     return true;
@@ -2800,7 +2778,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
     return withInventoryBatch(async () => {
       if (this._isCoinId(itemId) && zoneId !== 'main') {
         ui.notifications?.warn('Las monedas solo pueden ir en el inventario principal.');
-        playInventorySound('invalid');
         return false;
       }
       const inv = getActorInventory(this.actor);
@@ -2822,7 +2799,7 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
         const working = state.placements?.[itemId] ? removeItem(state, itemId) : state;
         const spot = findFirstAvailable(working, coin.grid, rotated)
           ?? (rotated ? findFirstAvailable(working, coin.grid, false) : null);
-        if (!spot) { if (original) zone.placements[itemId] = original; ui.notifications?.warn('No free space in this container'); playInventorySound('invalid'); return false; }
+        if (!spot) { if (original) zone.placements[itemId] = original; ui.notifications?.warn('No free space in this container'); return false; }
         const useRotation = rotated && canPlace(working, coin.grid, spot.x, spot.y, rotated);
         const placed = placeItem(working, {
           id: coin.id,
@@ -2830,11 +2807,10 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
           stack: coin.stack,
           stackKey: `coin:${coin.key}:${coin.index ?? 0}`
         }, spot.x, spot.y, useRotation);
-        if (!placed) { if (original) zone.placements[itemId] = original; ui.notifications?.warn('No free space in this container'); playInventorySound('invalid'); return false; }
+        if (!placed) { if (original) zone.placements[itemId] = original; ui.notifications?.warn('No free space in this container'); return false; }
         delete zone.placements[itemId];
         zone.placements = { ...(zone.placements ?? {}), ...placed.placements };
         if (!(await this._saveInventory(inv))) return false;
-        playInventorySound('place');
         this._endDrag();
         await this.render(true);
         return true;
@@ -2859,7 +2835,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       if (!spot) {
         if (originalZone) originalZone.placements[String(itemId)] = originalPlacement;
         ui.notifications?.warn('No free space in this container');
-        playInventorySound('invalid');
         return false;
       }
       const token = { id: String(itemId), grid, stack: getItemStack(item), stackKey: item.name };
@@ -2874,7 +2849,6 @@ export class InventoryApp extends foundry.applications.api.ApplicationV2 {
       const updates = new Map<string, any>();
       this._syncItemPlacement(item, zoneId, updates);
       await flushItemUpdates(this.actor, updates);
-      playInventorySound('place');
       this._endDrag();
       await this.render(true);
       return true;

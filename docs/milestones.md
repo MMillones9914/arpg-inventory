@@ -256,3 +256,16 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 
 ### Criterios de aceptación
 - [x] Ningún arma del inventario muestra `scale.monk.die` literalmente en la línea de daño.
+
+## M14 — Dato real del dado monje y silencio del inventario (0.11.11) ✅
+**Objetivo:** corregir el dado mostrado para el ataque desarmado del monje y quitar cualquier feedback de audio del inventario.
+
+### Entregables
+- [x] Leer `actor.system.scale.monk.die` como el objeto real de dnd5e (`faces`, `number`, `modifiers`), además de formatos de texto/número, sin caer en un `1d4` arbitrario.
+- [x] Respetar el prefijo numérico de las fórmulas de dnd5e (`1@scale.monk.die`) para mostrar `1d6 + 3` y no `11d6` ni `1d4 + 3`.
+- [x] Eliminar el helper `src/utils/sound.ts`, el setting `sounds`, sus claves de idioma y todas las llamadas de audio de la app y los atajos.
+- [x] Test de regresión con la forma real del dato del actor y la fórmula original del Item desarmado.
+
+### Criterios de aceptación
+- [x] Un monje con dado de artes marciales `d6` y DES +3 muestra `1d6 + 3` en el panel.
+- [x] El inventario no reproduce sonido al abrirlo, cerrarlo, equipar, colocar, apilar ni al fallar una acción.

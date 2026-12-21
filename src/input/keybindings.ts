@@ -1,7 +1,6 @@
 import { MODULE_ID } from '../constants';
 import { log, warn } from '../utils/logger';
 import { InventoryApp } from '../apps/inventory-app';
-import { playInventorySound } from '../utils/sound';
 import { canViewInventory } from '../data/permissions';
 import { isInventoryBatchActive } from '../utils/inventory-batch';
 
@@ -68,7 +67,6 @@ export function openInventory(actor?: any) {
       appInstance = new InventoryApp({ actor: target });
     }
     appInstance.render(true);
-    playInventorySound('open');
   } catch (e) {
     warn('Failed to open inventory', e);
   }
@@ -77,7 +75,6 @@ export function openInventory(actor?: any) {
 export function closeInventory() {
   if (appInstance?.rendered) {
     appInstance.close();
-    playInventorySound('close');
   }
 }
 

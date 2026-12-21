@@ -176,7 +176,8 @@ describe('dnd5e helpers', () => {
     const actor = {
       system: {
         abilities: { dex: { mod: 3 }, str: { mod: 1 } },
-        scale: { monk: { die: '1d6' } }
+        // Real dnd5e v14 stores the scale die as {faces, number, modifiers}.
+        scale: { monk: { die: { number: null, faces: 6, modifiers: [] } } }
       }
     };
     const fist = {
@@ -184,12 +185,13 @@ describe('dnd5e helpers', () => {
       type: 'weapon',
       system: {
         properties: new Set(['fin']),
-        damage: { base: { formula: 'scale.monk.die', bonus: '', types: new Set(['bludgeoning']) } }
+        damage: { base: { formula: '1@scale.monk.die + @mod', bonus: '', types: new Set(['bludgeoning']) } }
       }
     };
     const info = equippedInfo(fist, actor);
-    expect(info?.damage).toBe('1d6');
-    expect(info?.damageModifiers).toBe('+3');
+    expect(info?.damage).toBe('1d6 + 3');
+    // @mod was already in the formula, so it must not be appended twice.
+    expect(info?.damageModifiers).toBeNull();
   });
 
   it('maps holding mode to the dnd5e attack mode used by rolls', async () => {
