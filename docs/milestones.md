@@ -269,3 +269,16 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 ### Criterios de aceptación
 - [x] Un monje con dado de artes marciales `d6` y DES +3 muestra `1d6 + 3` en el panel.
 - [x] El inventario no reproduce sonido al abrirlo, cerrarlo, equipar, colocar, apilar ni al fallar una acción.
+
+## M15 — Traducción total de tokens de daño (0.11.12) ✅
+**Objetivo:** que ninguna fórmula de daño muestre tokens `@` sin resolver, usando los datos reales de dnd5e como fuente de verdad.
+
+### Entregables
+- [x] Resolver `@mod`, `@prof`/`@pb`, `@abilities.<key>.mod`, `@scale.*` y cualquier otra ruta desde `getRollData()` del Activity, Item y actor, con fallback a `system` y a los helpers puros.
+- [x] Leer también las fórmulas persistidas en `damage.base.custom.formula`, no solo el getter `formula` de dnd5e.
+- [x] Sustituir tokens desconocidos por `0` y limpiar signos, de modo que la línea de daño nunca contenga un `@`.
+- [x] Tests para ataque desarmado real, fórmulas personalizadas, estadísticas varias y tokens desconocidos.
+
+### Criterios de aceptación
+- [x] `1@scale.monk.die + @mod` se muestra como `1d6 + 3`, sin la palabra `mod` ni duplicar el modificador.
+- [x] Fórmulas con `@prof`, `@level`, `@attributes.prof` o `@abilities.str.mod` muestran números reales del actor.

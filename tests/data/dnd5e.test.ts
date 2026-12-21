@@ -194,6 +194,70 @@ describe('dnd5e helpers', () => {
     expect(info?.damageModifiers).toBeNull();
   });
 
+  it('reads custom dnd5e damage formulas and translates every roll token', () => {
+    const actor = {
+      system: {
+        abilities: { dex: { mod: 3 }, str: { mod: 1 } },
+        attributes: { prof: 2 },
+        scale: { monk: { die: { formula: 'd6', faces: 6, number: null } } }
+      },
+      getRollData: () => ({ mod: 3, prof: { term: '+2' }, level: 5 })
+    };
+    const fist = {
+      name: 'Unarmed Strike',
+      type: 'weapon',
+      system: {
+        properties: new Set(['fin']),
+        damage: {
+          base: {
+            custom: { enabled: true, formula: '1@scale.monk.die + @mod + @prof' },
+            bonus: '',
+            types: new Set(['bludgeoning'])
+          }
+        }
+      }
+    };
+    const info = equippedInfo(fist, actor);
+    expect(info?.damage).toBe('1d6 + 3 + 2');
+    expect(info?.damage).not.toMatch(/@/);
+    expect(info?.damageModifiers).toBeNull();
+  });
+
+  it('resolves arbitrary stat tokens from the actor roll data', () => {
+    const actor = {
+      system: { abilities: { str: { mod: 3 } } },
+      getRollData: () => ({
+        mod: 3,
+        abilities: { str: { mod: 3 } },
+        attributes: { prof: 2 },
+        level: 7
+      })
+    };
+    const weapon = {
+      type: 'weapon',
+      system: {
+        properties: new Set([]),
+        damage: {
+          base: { formula: '1d8 + @mod + @prof + @level + @abilities.str.mod', bonus: '' }
+        }
+      }
+    };
+    const info = equippedInfo(weapon, actor);
+    expect(info?.damage).toBe('1d8 + 3 + 2 + 7 + 3');
+    expect(info?.damage).not.toMatch(/@/);
+    expect(info?.damageModifiers).toBeNull();
+  });
+
+  it('never leaves a raw @token in the displayed damage', () => {
+    const weapon = {
+      type: 'weapon',
+      system: { damage: { base: { formula: '1d4 + @custom.stat', bonus: '' } } }
+    };
+    const info = equippedInfo(weapon, {});
+    expect(info?.damage).toBe('1d4 + 0');
+    expect(info?.damage).not.toMatch(/@/);
+  });
+
   it('maps holding mode to the dnd5e attack mode used by rolls', async () => {
     const versatile = { type: 'weapon', system: { properties: new Set(['ver']) } };
     const glaive = { type: 'weapon', system: { properties: new Set(['two']) } };

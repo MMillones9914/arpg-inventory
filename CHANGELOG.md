@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.12] - 2026-12-21
+
+### Fixed
+- El panel de daño ya no deja ningún token `@` sin resolver: `@mod`, `@prof`/`@pb`, `@abilities.<key>.mod`, `@scale.*` y cualquier otra estadística se traducen desde el `getRollData()` real del Item/Activity/actor de dnd5e.
+- El ataque desarmado del monje muestra el modificador numérico dentro de la fórmula (p. ej. `1d6 + 3`) en vez de la palabra `mod`, tanto para datos vivos de dnd5e como para datos persistidos con `custom.formula`.
+- Los tokens desconocidos se sustituyen por `0` para que nunca aparezca texto `@token` en la interfaz; no se duplica el modificador cuando la fórmula ya lo incluía.
+
 ## [0.11.11] - 2026-12-21
 
 ### Fixed

@@ -211,42 +211,131 @@ function dieText(raw: any): string | null {
   return `${count}d${faces}`;
 }
 
-/** dnd5e uses `scale.monk.die` as a live reference to the Martial Arts die. */
-function monkScaleDie(actor: any): string | null {
-  const monk = actor?.system?.scale?.monk;
-  if (!monk) return null;
-  // Real dnd5e data exposes `monk.die` as a ScaleValueTypeDice object, so we
-  // must read faces/number (or its formula), not stringify the object.
-  for (const candidate of [monk.die, monk.value, monk.current, monk.formula, monk]) {
-    const die = dieText(candidate);
-    if (die) return die;
+/** Safe property lookup for dotted dnd5e roll-data paths. */
+function getPath(source: any, path: string): any {
+  if (source === undefined || source === null) return undefined;
+  if (Object.prototype.hasOwnProperty.call(source, path)) return source[path];
+  return path.split('.').reduce((value: any, part: string) =>
+    value === undefined || value === null ? undefined : value[part], source);
+}
+
+/** Numeric value from a raw roll-data entry (number, string, Proficiency, etc.). */
+function numericFrom(raw: any): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw === 'string') {
+    const text = raw.trim();
+    return /^[+-]?\d+(?:\.\d+)?$/.test(text) ? Number(text) : null;
+  }
+  if (raw && typeof raw === 'object') {
+    for (const key of ['value', 'total', 'mod', 'term', 'number']) {
+      const value = numericFrom((raw as any)[key]);
+      if (value !== null) return value;
+    }
   }
   return null;
 }
 
-function replaceMonkDie(text: string | null | undefined, actor?: any): string | null {
+/**
+ * Roll data sources in priority order. dnd5e exposes `@mod`, `@prof`, `@scale.*`
+ * and every other stat through these APIs; use them instead of guessing.
+ */
+function rollDataSources(item: any, actor: any): any[] {
+  const sources: any[] = [];
+  const add = (factory?: () => any) => {
+    try {
+      const data = factory?.();
+      if (data && typeof data === 'object') sources.push(data);
+    } catch { /* optional APIs only */ }
+  };
+  add(() => firstAttackActivity(item)?.getRollData?.({ deterministic: true }));
+  add(() => item?.getRollData?.({ deterministic: true }));
+  add(() => actor?.getRollData?.({ deterministic: true }));
+  if (actor?.system) sources.push(actor.system);
+  if (actor) sources.push(actor);
+  if (item?.system) sources.push(item.system);
+  if (item) sources.push(item);
+  return sources;
+}
+
+/** Resolve any dnd5e `@token` from the real actor/item roll data. */
+function lookupTokenValue(token: string, item: any, actor: any): any {
+  const key = token.trim().replace(/^@/, '');
+  if (!key) return null;
+  const sources = rollDataSources(item, actor);
+
+  if (key === 'mod') {
+    for (const source of sources) {
+      const value = numericFrom(getPath(source, 'mod'));
+      if (value !== null) return value;
+    }
+    return abilityModifier(actor, damageAbility(item, actor));
+  }
+  if (key === 'prof' || key === 'pb') {
+    for (const source of sources) {
+      for (const path of ['prof', 'attributes.prof', 'attributes.proficiency']) {
+        const value = numericFrom(getPath(source, path));
+        if (value !== null) return value;
+      }
+    }
+    return proficiencyBonus(actor);
+  }
+  const abilityMatch = key.match(/^abilities\.([a-z]{3})\.mod$/i);
+  if (abilityMatch) {
+    for (const source of sources) {
+      const value = numericFrom(getPath(source, key));
+      if (value !== null) return value;
+    }
+    return abilityModifier(actor, abilityMatch[1].toLowerCase());
+  }
+
+  for (const source of sources) {
+    const value = getPath(source, key);
+    if (value !== undefined && value !== null) return value;
+  }
+  return null;
+}
+
+/** Text inserted into a formula for a resolved roll-data token. */
+function tokenReplacement(value: any): string | null {
+  const die = dieText(value);
+  if (die) return die;
+  const number = numericFrom(value);
+  return number === null ? null : signed(number);
+}
+
+/**
+ * Resolve `@scale.<class>.<id>` die tokens before generic token handling.
+ * dnd5e writes `1@scale.monk.die`; replacing only the token would yield
+ * `11d6`, so consume any numeric prefix and rebuild the die term.
+ */
+function replaceScaleTokens(text: string | null | undefined, item?: any, actor?: any): string | null {
   if (text === null || text === undefined) return null;
-  const die = monkScaleDie(actor);
-  if (!die) return String(text);
-  const match = die.match(/^(\d*)d(\d+)$/i);
-  if (!match) return String(text);
-  const count = match[1] || '1';
-  const faces = match[2];
-  // dnd5e writes `1@scale.monk.die`; replacing only the token would yield
-  // `11d6`, so consume any numeric prefix and rebuild the die term.
-  return String(text).replace(/(\d*)@?scale\.monk\.die/gi, (_full, prefix: string) => {
-    const leading = prefix.replace('@', '');
-    return leading ? `${leading}d${faces}` : `${count}d${faces}`;
+  const value = String(text);
+  if (!value.includes('@scale.')) return value;
+  return value.replace(/(\d*)@scale\.([\w.]+)/gi, (full, prefix: string, path: string) => {
+    const raw = lookupTokenValue(`scale.${path}`, item, actor);
+    const die = dieText(raw);
+    if (die) {
+      const match = die.match(/^(\d*)d(\d+)$/i);
+      const leading = prefix.replace('@', '');
+      if (match) return leading ? `${leading}d${match[2]}` : die;
+      return die;
+    }
+    const number = numericFrom(raw);
+    if (number === null) return full;
+    return `${prefix.replace('@', '')}${number}`;
   });
 }
 
 function damageFormula(raw: any, item?: any, actor?: any): string | null {
   if (typeof raw === 'string') {
-    const text = replaceMonkDie(raw, actor);
+    const text = replaceScaleTokens(raw, item, actor);
     return text ? resolveDamageText(text, item, actor) : null;
   }
-  const formula = replaceMonkDie(String(raw?.formula ?? '').trim(), actor) ?? '';
-  const bonusRaw = replaceMonkDie(String(raw?.bonus ?? '').trim(), actor) ?? '';
+  // Live dnd5e exposes `formula` as a getter; persisted/simplified data keeps
+  // the custom text under `custom.formula` instead.
+  const formula = replaceScaleTokens(String(raw?.formula ?? raw?.custom?.formula ?? '').trim(), item, actor) ?? '';
+  const bonusRaw = replaceScaleTokens(String(raw?.bonus ?? '').trim(), item, actor) ?? '';
   // dnd5e stores "@mod" as the default ability placeholder; the actual ability
   // modifier is already appended by damageModifiers(), so avoid duplicating it.
   if (formula && bonusRaw && bonusRaw !== '@mod') {
@@ -328,76 +417,56 @@ function proficiencyBonus(actor: any): number | null {
   return null;
 }
 
-function resolveDamageToken(token: string, item: any, actor: any): number | null {
-  const key = token.trim().replace(/^@/, '');
-  if (!key) return null;
-  if (key === 'mod') {
-    const ability = damageAbility(item, actor);
-    return abilityModifier(actor, ability);
-  }
-  if (key === 'prof' || key === 'pb') return proficiencyBonus(actor);
-  const abilityMatch = key.match(/^abilities\.([a-z]{3})\.mod$/i);
-  if (abilityMatch) return abilityModifier(actor, abilityMatch[1].toLowerCase());
-  return null;
+/** Clean up sign artifacts left by token replacement. */
+function cleanFormula(text: string): string {
+  return text
+    .replace(/\+\s*-/g, '- ')
+    .replace(/-\s*-/g, '+ ')
+    .replace(/\+\s*\+/g, '+ ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 function signedFormula(raw: any, item?: any, actor?: any): string | null {
   if (raw === undefined || raw === null || raw === '') return null;
   if (typeof raw === 'number' && Number.isFinite(raw)) return signed(raw);
-  let text = String(raw).trim();
+  let text = replaceScaleTokens(String(raw).trim(), item, actor) ?? '';
   if (!text) return null;
 
-  // Replace common dnd5e roll tokens so the info panel shows real numbers.
+  // Every dnd5e stat token is resolved from the real roll data. Unknown tokens
+  // become 0 so the info panel never shows a raw `@token` to the user.
   if (text.includes('@')) {
-    let unresolved = false;
-    text = text.replace(/@[\w.]+/g, (match) => {
-      const value = item && actor ? resolveDamageToken(match, item, actor) : null;
-      if (value === null) { unresolved = true; return match; }
-      return String(value);
-    });
-    // Pure token replacement like "@mod" -> "3".
-    if (!unresolved && /^[+-]?\d+(?:\.\d+)?$/.test(text)) return signed(Number(text));
-    // Simple numeric expression like "3 + 2" or "4 - 1".
-    if (!unresolved && /^[\d+\-()\s.]+$/.test(text)) {
-      try {
-        // eslint-disable-next-line no-new-func
-        const value = Function(`"use strict"; return (${text});`)();
-        if (typeof value === 'number' && Number.isFinite(value)) return signed(value);
-      } catch { /* fall through */ }
-    }
-    if (unresolved) return /^[+-]/.test(text) ? text : `+${text}`;
-    return /^[+-]/.test(text) ? text : `+${text}`;
+    text = cleanFormula(text.replace(/@[\w.]+/g, (match) =>
+      tokenReplacement(lookupTokenValue(match, item, actor)) ?? '0'));
   }
 
   if (/^[+-]?\d+(?:\.\d+)?$/.test(text)) return signed(Number(text));
+  // Simple numeric expression like "3 + 2" or "4 - 1".
+  if (/^[\d+\-()\s.]+$/.test(text)) {
+    try {
+      // eslint-disable-next-line no-new-func
+      const value = Function(`"use strict"; return (${text});`)();
+      if (typeof value === 'number' && Number.isFinite(value)) return signed(value);
+    } catch { /* fall through */ }
+  }
   return /^[+-]/.test(text) ? text : `+${text}`;
 }
 
 function resolveDamageText(raw: any, item?: any, actor?: any): string | null {
   if (typeof raw !== 'string') return raw ? String(raw) : null;
-  const text = raw.trim();
-  if (!text || !text.includes('@')) return text || null;
-  let unresolved = false;
-  const resolved = text.replace(/@[\w.]+/g, (match) => {
-    const value = item && actor ? resolveDamageToken(match, item, actor) : null;
-    if (value === null) { unresolved = true; return match; }
-    return signed(value);
-  });
-  if (!unresolved) {
-    // Clean "+ -2" / "- -2" artifacts from token replacement.
-    return resolved
-      .replace(/\+\s*-/g, '- ')
-      .replace(/-\s*-/g, '+ ')
-      .replace(/\+\s*\+/g, '+ ')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-  }
-  return resolved;
+  const text = replaceScaleTokens(raw.trim(), item, actor) ?? '';
+  if (!text) return null;
+  if (!text.includes('@')) return cleanFormula(text);
+  // Resolve every dnd5e stat token; never leave `@mod`-style text in the panel.
+  return cleanFormula(text.replace(/@[\w.]+/g, (match) =>
+    tokenReplacement(lookupTokenValue(match, item, actor)) ?? '0'));
 }
 
 function formulaIncludesMod(raw: any): boolean {
-  const text = typeof raw === 'string' ? raw : String(raw?.formula ?? raw?.bonus ?? '');
-  return /(^|[^.\w])@mod\b/.test(text) || /@abilities\.[a-z]{3}\.mod\b/i.test(text);
+  const text = typeof raw === 'string'
+    ? raw
+    : String(raw?.formula ?? raw?.custom?.formula ?? raw?.bonus ?? '');
+  return /@mod\b/i.test(text) || /@ability\.mod\b/i.test(text) || /@abilities\.[a-z]{3}\.mod\b/i.test(text);
 }
 
 /** Ability modifier and actor-wide damage bonus appended to the weapon die. */
