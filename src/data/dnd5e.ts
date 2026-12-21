@@ -334,15 +334,28 @@ function damageFormula(raw: any, item?: any, actor?: any): string | null {
   }
   // Live dnd5e exposes `formula` as a getter; persisted/simplified data keeps
   // the custom text under `custom.formula` instead.
-  const formula = replaceScaleTokens(String(raw?.formula ?? raw?.custom?.formula ?? '').trim(), item, actor) ?? '';
-  const bonusRaw = replaceScaleTokens(String(raw?.bonus ?? '').trim(), item, actor) ?? '';
-  // dnd5e stores "@mod" as the default ability placeholder; the actual ability
-  // modifier is already appended by damageModifiers(), so avoid duplicating it.
-  if (formula && bonusRaw && bonusRaw !== '@mod') {
-    const bonus = resolveDamageText(bonusRaw, item, actor) ?? bonusRaw;
-    if (bonus && bonus !== '+0' && bonus !== '0') return `${formula} ${/^[+-]/.test(bonus) ? bonus : `+ ${bonus}`}`.replace(/\s+/g, ' ').trim();
+  const sourceFormula = String(raw?.formula ?? raw?.custom?.formula ?? '').trim();
+  const sourceBonus = String(raw?.bonus ?? '').trim();
+  const formula = replaceScaleTokens(sourceFormula, item, actor) ?? '';
+  const bonusRaw = replaceScaleTokens(sourceBonus, item, actor) ?? '';
+
+  // Martial Arts replaces the normal `1 + @mod` unarmed damage. dnd5e can leave
+  // that old term as a bonus; showing both would duplicate the modifier.
+  const usesScaleDie = /@scale\./i.test(sourceFormula) || /@scale\./i.test(String(raw?.custom?.formula ?? ''));
+  const redundantUnarmedBonus = usesScaleDie && /^\s*1\s*\+\s*@mod\s*$/i.test(sourceBonus);
+  const bonus = redundantUnarmedBonus ? '' : bonusRaw;
+
+  // Resolve the formula before appending anything, otherwise `@mod` can leak
+  // into the panel whenever the item also has a damage bonus.
+  const resolvedFormula = resolveDamageText(formula, item, actor) ?? '';
+  if (resolvedFormula && bonus && bonus !== '@mod') {
+    const resolvedBonus = resolveDamageText(bonus, item, actor) ?? bonus;
+    if (resolvedBonus && resolvedBonus !== '+0' && resolvedBonus !== '0') {
+      return `${resolvedFormula} ${/^[+-]/.test(resolvedBonus) ? resolvedBonus : `+ ${resolvedBonus}`}`
+        .replace(/\s+/g, ' ').trim();
+    }
   }
-  return resolveDamageText(formula, item, actor);
+  return resolvedFormula || null;
 }
 
 function damageTypeKeys(raw: any): string[] {

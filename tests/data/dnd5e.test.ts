@@ -194,6 +194,38 @@ describe('dnd5e helpers', () => {
     expect(info?.damageModifiers).toBeNull();
   });
 
+  it('drops the normal 1 + @mod damage when martial arts replaces it', () => {
+    const actor = {
+      system: {
+        abilities: { dex: { mod: 3 }, str: { mod: 1 } },
+        scale: { monk: { die: { number: null, faces: 6, modifiers: [] } } }
+      }
+    };
+    const fist = {
+      name: 'Unarmed Strike',
+      type: 'weapon',
+      system: {
+        properties: new Set(['fin']),
+        damage: {
+          base: { formula: '1@scale.monk.die + @mod', bonus: '1 + @mod', types: new Set(['bludgeoning']) }
+        }
+      }
+    };
+    const info = equippedInfo(fist, actor);
+    expect(info?.damage).toBe('1d6 + 3');
+    expect(info?.damage).not.toMatch(/@/);
+    expect(info?.damageModifiers).toBeNull();
+  });
+
+  it('resolves the formula before appending a damage bonus', () => {
+    const actor = { system: { abilities: { str: { mod: 3 } } } };
+    const weapon = {
+      type: 'weapon',
+      system: { damage: { base: { formula: '1d8 + @mod', bonus: '1', types: new Set(['slashing']) } } }
+    };
+    expect(equippedInfo(weapon, actor)?.damage).toBe('1d8 + 3 + 1');
+  });
+
   it('reads custom dnd5e damage formulas and translates every roll token', () => {
     const actor = {
       system: {

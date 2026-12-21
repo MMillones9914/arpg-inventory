@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.13] - 2026-12-21
+
+### Fixed
+- El ataque desarmado ya no muestra el daño normal `1 + mod` junto al dado de artes marciales: cuando dnd5e usa `scale.monk.die`, ese término sobrante se descarta y solo se muestra el dado real con el modificador (`1d6 + 3`).
+- Se resuelven los tokens de la fórmula antes de añadir cualquier bonus, evitando que quede un `@mod` literal cuando el Item tiene daño bonus adicional.
+
 ## [0.11.12] - 2026-12-21
 
 ### Fixed

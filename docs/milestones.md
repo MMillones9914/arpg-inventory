@@ -282,3 +282,15 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 ### Criterios de aceptación
 - [x] `1@scale.monk.die + @mod` se muestra como `1d6 + 3`, sin la palabra `mod` ni duplicar el modificador.
 - [x] Fórmulas con `@prof`, `@level`, `@attributes.prof` o `@abilities.str.mod` muestran números reales del actor.
+
+## M16 — Sin daño normal duplicado en el monje (0.11.13) ✅
+**Objetivo:** que el ataque desarmado del monje no repita el daño base `1 + mod` cuando las artes marciales ya aportan el dado.
+
+### Entregables
+- [x] Detectar fórmulas con `scale.monk.die` y descartar el bonus sobrante `1 + @mod` que dnd5e deja del daño normal.
+- [x] Resolver siempre la fórmula principal antes de concatenar bonuses, para que ningún `@mod` quede sin traducir.
+- [x] Tests de regresión con bonus duplicado y con bonus real añadido.
+
+### Criterios de aceptación
+- [x] El panel muestra `1d6 + 3` (o el dado real correspondiente) y no `1 + mod + 1 + 3`.
+- [x] Un arma con bonus de daño legítimo sigue mostrando ese bonus añadido al final.
