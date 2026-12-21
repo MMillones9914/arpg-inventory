@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cross-window drag & drop no longer depends on the `drop` event landing on the trash window: a dragend fallback based on the final pointer position resolves the destination (trash, grid cell, equipment slot or container tab) and prevents double moves.
 - The shared inventory grid builder now powers the trash grid, so placement, stacking, validation, rotation preview and drop-id resolution are identical in both windows.
 
+## [0.11.10] - 2026-12-21
+
+### Fixed
+- El panel de daño resuelve la referencia dinámica `scale.monk.die` de dnd5e (ataque desarmado del monje / artes marciales) a su dado real del actor, mostrando p. ej. `1d6 + 3` en vez de `scale.monk.die + 3`.
+- Se mantiene el modificador de habilidad del arma (finessa/ranged/STR) y se añade como `+ N`; si el dado escalado ya viene en la fórmula no se duplica.
+
 ## [0.11.9] - 2026-12-19
 
 ### Changed

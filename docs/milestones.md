@@ -245,3 +245,14 @@ Leyenda de estado: 🔲 To do · 🔄 In progress · ✅ Done
 - [x] Cambiar de III a I/II y volver a III no desequipa ni mueve armas ajenas; el puño solo queda equipado en III.
 - [x] Un arma con fórmula `1d8 + @mod + @prof` muestra valores numéricos reales (ej. `1d8 + 3 + 2`) en vez de literales.
 - [x] Un clic corto sobre un arma equipada abre el flujo de uso/ataque; arrastrarla no dispara ese flujo.
+
+## M13 — Dado de artes marciales del monje (0.11.10) ✅
+**Objetivo:** que el daño del ataque desarmado muestre el dado real del actor en vez de una referencia interna de dnd5e.
+
+### Entregables
+- [x] Resolver `scale.monk.die` (con o sin `@`, como texto `1d6` o como número de caras) desde `actor.system.scale.monk`.
+- [x] Mostrar `1d6 + 3` en el panel cuando el monje tenga el dado de artes marciales nivel 1d6 y DES +3.
+- [x] Test puro de regresión con un Item de Unarmed Strike con finesse.
+
+### Criterios de aceptación
+- [x] Ningún arma del inventario muestra `scale.monk.die` literalmente en la línea de daño.

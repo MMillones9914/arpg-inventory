@@ -184,14 +184,32 @@ export interface EquippedInfo {
   properties: string[];
 }
 
+/** dnd5e uses `scale.monk.die` as a live reference to the Martial Arts die. */
+function monkScaleDie(actor: any): string | null {
+  const scale = actor?.system?.scale?.monk;
+  if (!scale) return null;
+  for (const candidate of [scale.die, scale.value, scale.current, scale.formula]) {
+    const text = String(candidate ?? '').trim();
+    if (/^\dd\d+$/i.test(text)) return text.toLowerCase();
+  }
+  // Newer schemas expose the value as a number of sides (e.g. 6 -> 1d6).
+  const sides = Number(scale.die ?? scale.value ?? scale.current);
+  if (Number.isFinite(sides) && sides > 0) return `1d${Math.round(sides)}`;
+  return null;
+}
+
 function damageFormula(raw: any, item?: any, actor?: any): string | null {
-  if (typeof raw === 'string') return resolveDamageText(raw, item, actor);
-  const formula = String(raw?.formula ?? '').trim();
+  if (typeof raw === 'string') {
+    return resolveDamageText(raw, item, actor)?.replace(/@?scale\.monk\.die/gi, monkScaleDie(actor) ?? '1d4') ?? null;
+  }
+  const formulaRaw = String(raw?.formula ?? '').trim();
+  const formula = formulaRaw.replace(/@?scale\.monk\.die/gi, monkScaleDie(actor) ?? '1d4');
   const bonusRaw = String(raw?.bonus ?? '').trim();
   // dnd5e stores "@mod" as the default ability placeholder; the actual ability
   // modifier is already appended by damageModifiers(), so avoid duplicating it.
   if (formula && bonusRaw && bonusRaw !== '@mod') {
-    const bonus = resolveDamageText(bonusRaw, item, actor) ?? bonusRaw;
+    const bonusRawResolved = bonusRaw.replace(/@?scale\.monk\.die/gi, monkScaleDie(actor) ?? '1d4');
+    const bonus = resolveDamageText(bonusRawResolved, item, actor) ?? bonusRawResolved;
     if (bonus && bonus !== '+0' && bonus !== '0') return `${formula} ${/^[+-]/.test(bonus) ? bonus : `+ ${bonus}`}`.replace(/\s+/g, ' ').trim();
   }
   return resolveDamageText(formula, item, actor);

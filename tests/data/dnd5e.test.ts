@@ -172,6 +172,26 @@ describe('dnd5e helpers', () => {
     expect(info?.damageModifiers).toBeNull();
   });
 
+  it('resolves the monk martial arts die to a real formula', () => {
+    const actor = {
+      system: {
+        abilities: { dex: { mod: 3 }, str: { mod: 1 } },
+        scale: { monk: { die: '1d6' } }
+      }
+    };
+    const fist = {
+      name: 'Unarmed Strike',
+      type: 'weapon',
+      system: {
+        properties: new Set(['fin']),
+        damage: { base: { formula: 'scale.monk.die', bonus: '', types: new Set(['bludgeoning']) } }
+      }
+    };
+    const info = equippedInfo(fist, actor);
+    expect(info?.damage).toBe('1d6');
+    expect(info?.damageModifiers).toBe('+3');
+  });
+
   it('maps holding mode to the dnd5e attack mode used by rolls', async () => {
     const versatile = { type: 'weapon', system: { properties: new Set(['ver']) } };
     const glaive = { type: 'weapon', system: { properties: new Set(['two']) } };
